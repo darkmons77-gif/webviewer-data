@@ -1,4 +1,4 @@
-﻿WebViewer 수정내역 · 빌드 1500 이하
+﻿WebViewer 수정내역 · 빌드 2000 이하
 HTML의 버전별 수정내역 주석에서 추출한 기록 (동일 빌드에 여러 기록이 있을 수 있음)
 형식: 빌드번호<TAB>수정내역
 
@@ -364,3 +364,56 @@ HTML의 버전별 수정내역 주석에서 추출한 기록 (동일 빌드에 �
 빌드1473	MangaDex ZIP 고화질/절약 전송, WebP/JPG 저장, 60/70/80/90/100 인코딩 옵션
 빌드1474	MangaDex ZIP 이미지 1/2/3/4장 동시 요청; 4 req/s 상한, ZIP 순서 유지, 중단/진행률 기존 기능 보존
 빌드1475	MangaDex 원작언어별 최근 등록/최근 업데이트/무작위/고급 작품 검색; 기존 회차/ZIP/로컬 인덱스 보존
+빌드1508	Hitomi owned ribbon text alignment, unobtrusive heart at metadata edge, external cover thumbnails use cover; preserves v1507 external list protection
+빌드1521	기존 설치 폴더 정리·히토미 태그 체크 검색 미구현 안내를 최신 업데이트 기록으로 추가. 기존 기능 불변.
+빌드1533	paired rail/side width and persisted three-way top header alignment.
+빌드1534	independently selectable quiet-mode coverage; opacity-only, no layout removal.
+빌드1538	배포용 업데이트 공지. 14.5와 기타 구버전 서버 설치법을 분리한다.
+빌드1539	Five fixed CSS templates moved intact from JavaScript; runtime-variable templates remain in JS.
+빌드1544	viewerCommonButtonHoverV1178 moved to 최상단 버튼모음
+빌드1565	1562 원본 기반. 책장 모드 최상단 활성 버튼 색을 책장 레일 작가 활성 색으로 통일.
+빌드1566	책장 모드 최상단 특수 버튼 상태별 색상만 정리.
+빌드1567	책장 작가 탭의 실제 활성 색상/무테 강조선을 상단 특수 버튼과 일치. 업데이트 포함.
+빌드1568	책장 모드 만화 화면 안쪽 상단 활성 버튼(만화·전체·그림·그룹바 등) 색상 수정.
+빌드1632	로컬 HTML(file://)과 Windows 설치형 로컬호스트(127.0.0.1/localhost:18765)를 각각 한국 날짜 기준 하루 1회 Cloudflare Worker /viewer-run 에 실행 집계. GitHub Pages Web Analytics 별도 유지.
+빌드1653	Site-domain preference UI. Browser-side URLs can change without touching favorite IDs.
+빌드1666	Add Marumaru native browse webtoon and manga with changeable HTTPS origin via port 18769.
+빌드1667	Marumaru 502 React app-shell repair; if initial HTML has no work cards, server renders with isolated Chrome/Edge; longer browser timeout and precise mode diagnostics.
+빌드1668	Marumaru filter choices are staged until Search, poster grid honors external 8px gap, and local list/virtual paging cannot append under Marumaru cards.
+빌드1669	Marumaru cover disk cache under Posters/Marumaru, search-result cards, and meaningful empty-result status.
+빌드1670	Marumaru title search forwards official kind/status/match filters; search scope All/Ongoing/Complete independently selectable.
+빌드1671	Marumaru title search fetches the official combined page without kind, removes novels, and shows webtoon + manhwa together (optional client-side type filter).
+빌드1672	Add Marumaru to shared external title search (official combined webtoon+manhwa, all status), auto-load Marumaru native pages on scroll with virtual cards.
+빌드1673	Marumaru episode list and reader probe.
+빌드1674	Marumaru rendered detail and .vw-imgs reader fix.
+빌드1675	Marumaru chapter headless render readiness and verified progressive CDN fallback.
+빌드1676	Validate observed Marumaru episode media with the actual user browser when the isolated helper cannot retrieve it; never claim unloaded pages.
+빌드1704	툰코 상세정보 회차 링크 누락(getAttribute null) 예외 수정 · 링크 없는 행 제외 · 동일 목록 페이지 중복은 오류 대신 종료 처리
+빌드1747	서버14.19 외부만화사이트 업데이트 공지 + 작품별 가로/세로/펼침 고정 사용법 + 설치 안내. 기능/DB/연결기 로직 불변.
+빌드1747	외부 만화 사이트 / 로컬호스트 14.19 / 작품별 만화 뷰어 방향 고정 사용법 안내.
+빌드1752	Wait for manual top-level Chrome verification before loading MissAV video; developer-only.
+빌드1772	Toonkor detail uses 18769 complete DOM snapshot; no new pages.
+빌드1780	Manual title-search site address checker above unified search. No automatic/background probes.
+빌드1787	closes #videoPlayerLayer; previously swallowed later scripts/styles
+빌드1792	Shared visibility state for the comic/video RIGHT sidebars only. Do not share their widths or function/external / M/S menu selection.
+빌드1793	Owned Hitomi creator/group click choice (normal and shelf; independent overlay).
+빌드1796	only local owned-Hitomi recognition consumes these optional links.
+빌드1802	ask before purging extra Hitomi series on real comic removal; keep metadata when user chooses Preserve.
+빌드1806	Ctrl/Shift-alone panic switch: immediately cover WebViewer with a pure HTML portal, pause/mute playback, and attempt a separate real Naver tab. Second standalone key press restores WebViewer.
+빌드1815	ZIP/CBZ one-click registered-folder transfer; read-only preflight on selection, write only on explicit button.
+빌드1844	Former v1807 card-grid release note restyled to the v1747 original notice format; content preserved.
+빌드1844	Integrated post-v1807 changes in v1747's vertical .wv1098Section style, led by Ichigo translation integration.
+빌드1855	Keep all five external title searches INSIDE owned-comic Display; Ililtoon archive merge unchanged.
+빌드1860	Updated official notice with access-workaround guidance in the original v1747 single-column .wv1098Section layout.
+빌드1887	six-site nonblocking startup address/latency status; dot click rechecks one site, never changes base.
+빌드1888	independent third-party probe + existing local-server probe, shown under each external title.
+빌드1891	actual connection mode forcing + manual comparison — current production route, bounded redirects, content verification, real browser protocol telemetry and repeated medians.
+빌드1893	connection comparison panel collapsed by default; expands on full comparison, closes after test.
+빌드1895	viewer chapter navigation disabled; select an episode from the paged dialog.
+빌드1932	Switch search views without discarding either search's temporary state.
+빌드1942	external manga work cards -> owned ZIP chooser -> existing Display chapter selection and verified append
+빌드1943	opt-in Windows HTTPS DPI engine controller (not 시크릿DNS)
+빌드1944	normal video grid wins over delayed comic external 8-column CSS. Preserve video grouped sort, actress wall, collage and coverflow layouts.
+빌드1992	server 14.92 has no bundled fonts directory. Fetch the established hosted WOFF2 directly, avoiding predictable localhost 404.
+빌드1997	selectable render treatment for owned-comic NORMAL grid only; bookshelf stays as-is.
+빌드1999	bookshelf scroll styling is independent from normal scroll styling.
