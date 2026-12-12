@@ -278,6 +278,7 @@
 <!-- v2914: 희미한 경계 여백 · 동일 원본 범위 판정 재사용 · 단일 조각 복사 생략 · 읽기 전용 캐시 공유 · 기존 판정/예산 유지. -->
 <!-- v2913: 원본 픽셀 캐시 64MiB/512개 · 이미지별 정확 범위 인덱스 · 포함/연속 범위 공유 · 여백 스캔은 여유 공간만 저장 · 기존 판정 유지. -->
 <!DOCTYPE html>
+<!-- v3216: online video poster daily limit 5000; other limits unchanged -->
 <!-- v3215: compact saved arbitrary lists, four-row scrolling, collapse toggle; existing saved data retained -->
 <html lang="ko" class="wv1110-light-starting wv1111-light-only wv1333-boot">
 <head>
@@ -31208,7 +31209,7 @@ html #wtLayer:has(:is(#wtContentComic,#wtContentVideo).active):not(:has(:is(#wtC
             style="background:#68448b;color:#fff;font-weight:700;display:none;">건의 관리</button>
   </div>
   <div style="margin-top:3px; color:#888; font-size:10px; line-height:1.35;">
-    ON이면 온라인 포스터 1,000개/일 · 미보유 미리보기 100개/일 제한을 적용하지 않습니다.
+    ON이면 온라인 포스터 5,000개/일 · 미보유 미리보기 100개/일 제한을 적용하지 않습니다.
   </div>
   
   <div id="viewerConsoleDevModeRowV1101" style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:7px;padding-top:6px;border-top:1px solid rgba(255,255,255,.08);">
@@ -87331,10 +87332,10 @@ function maybeShowVideoOnlineUsageNotice() {
 
 // v593/v777: 온라인 사용량 일일 제한
 // - HTML 최초 사용 후 정확히 24시간은 제한 자체를 유예하고 사용량도 기록하지 않는다.
-// - 유예 종료 후 온라인 포스터: 품번 기준 하루 1000개
+// - 유예 종료 후 온라인 포스터: 품번 기준 하루 5000개
 // - 유예 종료 후 미보유 Fourhoi 미리보기: 품번 기준 하루 100개
 // 같은 품번은 같은 날 여러 번 표시/호버해도 1개로만 계산한다.
-const VIDEO_ONLINE_POSTER_DAILY_LIMIT = 1000;
+const VIDEO_ONLINE_POSTER_DAILY_LIMIT = 5000;
 const VIDEO_MISSING_PREVIEW_DAILY_LIMIT = 100;
 const VIDEO_ONLINE_POSTER_DAILY_USAGE_KEY =
   'video_online_poster_daily_usage_v1';
@@ -87343,7 +87344,7 @@ const VIDEO_MISSING_PREVIEW_DAILY_USAGE_KEY =
 
 // v910: 개발자 권한.
 // 클라이언트 로컬 웹뷰어용 편의 기능이며, ON이면 아래 두 일일 제한을 모두 우회한다.
-// - 온라인 포스터 1000개/일
+// - 온라인 포스터 5000개/일
 // - 미보유 Fourhoi 미리보기 100개/일
 const VIDEO_DEVELOPER_ACCESS_KEY_V910 = 'video_developer_access_v910';
 const VIDEO_DEVELOPER_ACCESS_PASSWORD_V910 = 'test';
@@ -87462,7 +87463,7 @@ if (document.readyState === 'loading') {
 }
 
 // v777: HTML 최초 사용 시각부터 정확히 24시간 동안 포스터 제한 유예.
-// - 온라인 포스터 1000개/일 제한
+// - 온라인 포스터 5000개/일 제한
 // - 미보유 포스터 미리보기 100개/일 제한
 // 둘 다 유예하며, 유예 중 사용량은 일일 카운트에 기록하지 않는다.
 const VIDEO_POSTER_LIMIT_FIRST_USE_AT_KEY_V777 =
@@ -116292,7 +116293,7 @@ function loadVideoBulkPosterCandidate(src, entry = null) {
       return;
     }
 
-    // v593: 전체 P캡처도 온라인 포스터 일일 1000개 제한을 공유한다.
+    // v593: 전체 P캡처도 온라인 포스터 일일 5000개 제한을 공유한다.
     if (!consumeVideoOnlinePosterDailyQuota(entry, src)) {
       reject(makeVideoOnlinePosterDailyLimitError());
       return;
@@ -121996,7 +121997,7 @@ function attachPosterWithFallback(
       return;
     }
 
-    // v593: 실제 원격 포스터 요청 직전에 하루 1000개 제한을 적용한다.
+    // v593: 실제 원격 포스터 요청 직전에 하루 5000개 제한을 적용한다.
     // 같은 품번에서 DMM -> Fourhoi 등 여러 후보를 시도해도 1개로만 계산된다.
     if (
       isRemoteCandidate &&
@@ -137977,7 +137978,7 @@ async function appendVideoUncensoredVerifiedChunk(box) {
 
       if (!isCurrent()) return false;
 
-      // 결과는 원래 품번 순서대로 소비한다. null은 일일 1000개 제한으로
+      // 결과는 원래 품번 순서대로 소비한다. null은 일일 5000개 제한으로
       // 실제 요청 자체를 못 한 항목이므로 그 품번부터 cursor를 멈춘다.
       for (const row of results) {
         if (row?.result === null) {
@@ -185617,7 +185618,7 @@ GitHub 온라인에서도 연결한 PC 이미지를 우선 사용합니다. 나�
 (function viewerLatestVersionV788(){
   'use strict';
 
-  const VIEWER_BUILD_V789 = 3215;
+  const VIEWER_BUILD_V789 = 3216;
   // Expose the actual HTML build to the separate localhost update checker.
   window.viewerCurrentHtmlBuildV789 = VIEWER_BUILD_V789;
 
@@ -248129,7 +248130,7 @@ window.ComicIndividualCataloguePosterHoverV2277=(()=>{'use strict';
   window.ComicSceneArchiveV2486=Object.freeze({count:()=>archiveCountV2486(archiveStorageWorkV3045(active?.scroller)),
     capture:archiveCaptureCurrentV2486,history:archiveHistoryV3126,export:archiveExportButtonV2486,
     deleteTemporary:archiveDeleteCurrentWorkV2492,
-    toggleAuto:archiveToggleAutoV2486,status:()=>({version:3215,size:archiveQualityV2488,format:'webp',encodingQuality:.60,auto:!!archiveAutoV2486?.running,
+    toggleAuto:archiveToggleAutoV2486,status:()=>({version:3216,size:archiveQualityV2488,format:'webp',encodingQuality:.60,auto:!!archiveAutoV2486?.running,
       exporting:archiveExportingV2486,deleting:archiveDeletingV2492,lastCut:archiveAutoV2486?.lastCut||null,
       noProgress:archiveAutoV2486?.noProgress||0,rangeV3045:archiveAutoV2486?.rangeV3045||null,
       endProbe:archiveAutoV2486?.running?archiveEndProbeV2487(archiveAutoV2486):null})});
@@ -252021,7 +252022,7 @@ window.ComicIndividualCataloguePosterHoverV2277=(()=>{'use strict';
   function integratedDecisionV2966(table){
     if(!table)return null;
     const art=integratedArtCountV2966(table),policy=integratedSplitPolicyV2966(art),candidates=integratedRankingV2974(table,art),plan=integratedPlanV2966(policy,candidates),budget=integratedBudgetV2966();
-    const result={version:3215,mode:integratedModeV2966,range:[table.start,table.end],coordinate:'absolute-css-y',
+    const result={version:3216,mode:integratedModeV2966,range:[table.start,table.end],coordinate:'absolute-css-y',
       evidence:{stages:table.stages.size,gaps:evidenceGapsV2965(table).length,rasterGroups:table.rasterCount||0},
       art,policy,curveDecisionV3077:table.stages.get('curveDecisionV3077')||null,diagonalDecisionV3076:table.stages.get('diagonalDecisionV3076')||null,rectangleLedgerV3069:rectangleLedgerSummaryV3069(table),candidates:{count:candidates.items.length,reason:candidates.reason,collected:candidates.collected,duplicates:candidates.duplicates,outside:candidates.outside,limited:candidates.limited,groups:candidates.groups},plan,budget:table.stages.get('boundedExecutionV2973')?.budget||budget,boundedExecutionV2973:table.stages.get('boundedExecutionV2973')||null,
       executors:{horizontal:'ready-pilot',diagonal:'ready-pilot',curve:'ready-ownership-pilot'},ownershipV2972:table.stages.get('boundedExecutionV2973')?.plan||table.stages.get('ownershipExecutionV2972')?.plan||integratedOwnershipPlanV2972(table,art,candidates),ownershipExecutionV2972:table.stages.get('ownershipExecutionV2972')||null,curveExecutionV2971:table.stages.get('curveExecutionV2971')||null,execution:table.stages.get('boundedExecutionV2973')|| (table.stages.get('ownershipExecutionV2972')?.attempted?table.stages.get('ownershipExecutionV2972'):table.stages.get('diagonalExecutionV2970')?.attempted?table.stages.get('diagonalExecutionV2970'):table.stages.get('horizontalExecutionV2969')||table.stages.get('diagonalExecutionV2970')||{attempted:false,accepted:false,reason:'pilot-not-reached'}),diagonalExecutionV2970:table.stages.get('diagonalExecutionV2970')||null,
