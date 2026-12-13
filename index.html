@@ -1,3 +1,4 @@
+<!-- v3223: 영상 씬표시 내부 휠 스크롤 · 스크롤바 숨김 · 씬 표시 중 일시정지 · 기존 생성/저장 유지 -->
 <!-- v3213: 임의검색 URL 경로 품번 추출 · 주소 호스트/쿼리/프래그먼트 무시 · 기존 입력 유지 -->
 <!-- v3212: 임의검색 입력 전용 혼합 텍스트 식별자 추출 · 기존 프리셋 정규화 유지 -->
 <!-- v3211: LTX 기본 데이터 출처 표시 및 새 탭 링크 -->
@@ -278,6 +279,7 @@
 <!-- v2914: 희미한 경계 여백 · 동일 원본 범위 판정 재사용 · 단일 조각 복사 생략 · 읽기 전용 캐시 공유 · 기존 판정/예산 유지. -->
 <!-- v2913: 원본 픽셀 캐시 64MiB/512개 · 이미지별 정확 범위 인덱스 · 포함/연속 범위 공유 · 여백 스캔은 여유 공간만 저장 · 기존 판정 유지. -->
 <!DOCTYPE html>
+<!-- v3217: Ililtoon direct URL local history/status only; previous limits unchanged -->
 <!-- v3216: online video poster daily limit 5000; other limits unchanged -->
 <!-- v3215: compact saved arbitrary lists, four-row scrolling, collapse toggle; existing saved data retained -->
 <html lang="ko" class="wv1110-light-starting wv1111-light-only wv1333-boot">
@@ -20652,9 +20654,7 @@ body:not(.videoDeleteModeV2665) .videoCardDel { display:none !important; }
   background: rgba(80,80,80,.94);
 }
 
-#videoPlayerBody:fullscreen #videoSceneDock {
-  display: none !important;
-}
+
 
 #videoVolumeValue {
   flex: 0 0 auto;
@@ -21449,173 +21449,89 @@ body:not(.videoDeleteModeV2665) .videoCardDel { display:none !important; }
   object-fit: contain;
 }
 
-/* ─────────────────────
-   장면 도킹
-   ───────────────────── */
+/* v3222: overlay within the actual displayed video; no side-panel layout. */
 #videoSceneDock {
-  /*
-    ★ 핵심
-
-    레이아웃 계산에서 완전히 제외하고
-    영상 오른쪽 바깥에 붙인다.
-  */
-  position: absolute;
-
-  
-  
-  
-
-  z-index: 20;
-
-  display: flex;
-
-  height: auto;
-
-  background:
-    rgba(0,0,0,.7);
+  position:absolute;
+  z-index:160;
+  display:flex;
+  min-width:0;
+  min-height:0;
+  pointer-events:none;
 }
-
-
-
-/* 실제 장면 목록 패널 */
+#videoSceneDock.closed {display:none;}
 #videoScenePanel {
-  box-sizing: border-box;
-
-  width: 190px;
-  flex: 0 0 190px;
-
-  height: 100%;
-  min-height: 0;
-
-  overflow: hidden;
-
-  display: flex;
-  flex-direction: column;
-
-  background:
-    rgba(0,0,0,.72);
+  width:100%;
+  min-width:0;
+  min-height:0;
+  display:flex;
+  flex-direction:column;
+  /* v3223: definite height so the grid cannot grow past the video. */
+  align-self:stretch;
+  height:100%;
+  max-height:100%;
+  box-sizing:border-box;
+  overflow:hidden;
+  pointer-events:auto;
+  background:rgba(0,0,0,.72);
 }
-
 #videoSceneTitle {
-  flex: 0 0 auto;
-
-  padding: 4px;
-
-  color: #fff;
-
-  font-size: 11px;
-  font-weight: 700;
-
-  text-align: center;
+  flex:none;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  color:white;
+  font:700 12px/22px sans-serif;
+  padding:0 4px;
 }
-
-
-/* 장면 WebP 목록 */
+#videoSceneCloseV3222 {
+  width:26px;height:24px;padding:0;border:0;border-radius:3px;
+  background:#ffffff20;color:white;cursor:pointer;font:18px/24px sans-serif;
+}
 #videoSceneList {
-  flex: 1 1 auto;
-  min-height: 0;
-
-  overflow-y: auto;
-  overflow-x: hidden;
-
-  padding: 3px;
-
-  /* Firefox */
-  scrollbar-width: none;
-
-  /* 구형 Edge / IE */
-  
+  flex:1 1 auto;
+  min-height:0;
+  min-width:0;
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  grid-auto-rows:max-content;
+  gap:8px;
+  align-content:start;
+  align-items:start;
+  overflow-y:auto;
+  overflow-x:hidden;
+  overscroll-behavior:contain;
+  touch-action:pan-y;
+  padding:0;
+  scrollbar-width:none;
 }
-
-/* Chrome / Edge / Safari */
-#videoSceneList::-webkit-scrollbar {
-  display: none;
-}
-
-/* ─────────────────────
-   개별 장면
-   ───────────────────── */
-
+#videoSceneList::-webkit-scrollbar {display:none;}
 .videoSceneItem {
-  position: relative;
-
-  box-sizing: border-box;
-
-  width: 100%;
-
-  margin: 0 0 4px 0;
-
-  overflow: hidden;
-
-  border-radius: 4px;
-
-  background: #111;
-
-  cursor: pointer;
-
-  aspect-ratio: 16 / 9;
+  position:relative;
+  box-sizing:border-box;
+  width:100%;
+  min-width:0;
+  margin:0;
+  overflow:hidden;
+  border-radius:4px;
+  background:#111;
+  cursor:pointer;
 }
-
-
-/*
-  ★ 중요
-
-  파일 위쪽의 전역
-  img { width: var(--img-w, 600px); }
-  영향을 반드시 차단해야 함
-*/
 .videoSceneItem img {
-  width: 100% !important;
-  height: 100% !important;
-
-  max-width: none !important;
-
-  margin: 0 !important;
-
-  display: block;
-
-  object-fit: cover;
-
-  filter: none !important;
+  width:100% !important;
+  height:auto !important;
+  max-width:none !important;
+  max-height:none !important;
+  margin:0 !important;
+  display:block;
+  object-fit:contain;
+  filter:none !important;
 }
-
-
-.videoSceneItem:hover {
-  outline:
-    2px solid #0a84ff;
-}
-
-
-/* 장면 시간 */
+.videoSceneItem:hover {outline:2px solid #0a84ff;outline-offset:-2px;}
 .videoSceneTime {
-  position: absolute;
-
-  right: 3px;
-  bottom: 3px;
-
-  padding: 1px 4px;
-
-  border-radius: 3px;
-
-  background:
-    rgba(0,0,0,.78);
-
-  color: #fff;
-
-  font-size: 10px;
-  line-height: 14px;
-
-  font-variant-numeric:
-    tabular-nums;
-
-  pointer-events: none;
-}
-
-
-/* 장면 닫힘 */
-#videoSceneDock.closed
-#videoScenePanel {
-  display: none;
+  position:absolute;right:3px;bottom:3px;padding:1px 4px;
+  border-radius:3px;background:rgba(0,0,0,.78);color:#fff;
+  font-size:10px;line-height:14px;font-variant-numeric:tabular-nums;
+  pointer-events:none;
 }
 .videoSceneDelete {
   position: absolute;
@@ -21956,7 +21872,7 @@ body:not(.videoDeleteModeV2665) .videoCardDel { display:none !important; }
 #videoYoutubeBottom #videoSceneToggle.is-open {background:rgba(80,160,220,.24);color:#9be7ff;}
 #videoYoutubeBottom :is(#videoGifThumbBtn,#videoRandomSceneBtn,#videoSceneToggle):disabled {opacity:.55;cursor:default;transform:none;}
 /* The existing scene dock is unavailable in fullscreen; retain that behavior. */
-#videoPlayerBody:fullscreen #videoSceneToggle {display:none;}
+
 @media(max-width:720px){#videoYoutubeBottom :is(#videoGifThumbBtn,#videoRandomSceneBtn,#videoSceneToggle){padding:0 3px;font-size:11px;}}
 #videoYoutubeSpacer { flex: 1 1 auto; min-width: 8px; }
 #videoYoutubeTime {
@@ -22074,12 +21990,23 @@ body:not(.videoDeleteModeV2665) .videoCardDel { display:none !important; }
   bottom: var(--video-content-inset-y, 0px);
 }
 
-/* 장면 패널도 영상의 실제 오른쪽 끝에서 시작 */
+/* v3222: 4-column scenes fill the real picture width, excluding letterbox bars. */
 #videoSceneDock {
-  left: calc(100% - var(--video-content-inset-x, 0px));
-  top: var(--video-content-inset-y, 0px);
-  bottom: var(--video-content-inset-y, 0px);
+  left:var(--video-content-inset-x,0px);
+  right:var(--video-content-inset-x,0px);
+  top:var(--video-content-inset-y,0px);
+  bottom:calc(var(--video-content-inset-y,0px) + min(90px,20%));
 }
+#videoPlayerBody:fullscreen #videoSceneDock {
+  bottom:calc(var(--video-content-inset-y,0px) + min(106px,20%));
+}
+/* Prevent the controls from covering the last row; keep the toggle accessible. */
+#videoPlayerBody:has(#videoSceneDock:not(.closed)):not(.videoEditOpenV2647) #videoYoutubeControls {
+  opacity:1;visibility:visible;pointer-events:auto;transform:none;
+}
+#videoPlayerBody.videoEditOpenV2647 #videoSceneDock {visibility:hidden;pointer-events:none;}
+#videoPlayerBody.videoEditOpenV2647 #videoScenePanel {pointer-events:none;}
+
 </style>
 <style id="videoCareerRankV559FinalStyle">
 /* ============================================================
@@ -68695,18 +68622,12 @@ function ensureWtDisplayPathUiV2609(){
     <button id="videoPlayerFull" type="button" title="전체화면">전체</button>
   </div>
 
-  <!-- 장면 세로 패널 -->
-  <div id="videoSceneDock">
-
-    <!-- 실제 장면 목록 -->
-    <div id="videoScenePanel">
-
-
-
+  <!-- v3222: scene grid overlay -->
+  <div id="videoSceneDock" class="closed" aria-hidden="true">
+    <div id="videoScenePanel" role="region" aria-label="장면 목록">
+      <div id="videoSceneTitle"><span>씬 보기</span><button id="videoSceneCloseV3222" type="button" aria-label="씬 보기 닫기" title="씬 보기 닫기">×</button></div>
       <div id="videoSceneList"></div>
-
     </div>
-
   </div>
 
 
@@ -85330,7 +85251,7 @@ const VIDEO_WORK_BODY_POSTER_KEY = 'video_work_body_poster_v1';
   const VIDEO_SUBTITLE_COLOR_KEY = 'video_subtitle_color_v1';
   const VIDEO_SEEK_SECONDS_KEY = 'video_seek_seconds_v1';
   const VIDEO_PLAYBACK_RATE_KEY = 'video_playback_rate_v1';
-  const VIDEO_SCENE_PANEL_KEY = 'video_scene_panel_open_v1';
+  const VIDEO_SCENE_PANEL_KEY = 'video_scene_overlay_open_v3222';
 
   // =========================================================
   // 영상 배우/품번 메타데이터 캐시 버전
@@ -92119,15 +92040,10 @@ function getVideoScenePanelOpen() {
         VIDEO_SCENE_PANEL_KEY
       );
 
-    // 저장된 값이 없으면 기본 열림
-    if (value === null) {
-      return true;
-    }
-
+    // Overlay defaults closed; an explicit user choice is retained.
     return value === '1';
-
   } catch (_) {
-    return true;
+    return false;
   }
 }
 
@@ -92148,6 +92064,13 @@ function isVideoScenePanelOpen() {
 }
 
 
+// v3223: keep the main video paused while the scene overlay is visible.
+function pauseVideoForSceneV3223() {
+  const player = document.getElementById('videoPlayer');
+  if (!player || !isVideoScenePanelOpen() || document.getElementById('videoPlayerLayer')?.style.display !== 'flex' || document.getElementById('videoPlayerBody')?.classList.contains('videoEditOpenV2647')) return;
+  if (!player.paused) { try { player.pause(); } catch (_) {} }
+}
+
 function setVideoScenePanelOpen(
   open
 ) {
@@ -92167,6 +92090,9 @@ function setVideoScenePanelOpen(
     'closed',
     !open
   );
+  dock.setAttribute('aria-hidden', String(!open));
+  if (!open) clearVideoSceneListV3222();
+  else pauseVideoForSceneV3223();
 
   if (button) {
     button.classList.toggle(
@@ -92176,6 +92102,7 @@ function setVideoScenePanelOpen(
 
     button.textContent = '씬표시';
     button.setAttribute('aria-pressed', String(!!open));
+    button.setAttribute('aria-controls','videoSceneDock');
   }
 
   try {
@@ -109485,6 +109412,17 @@ async function ensureVideoSceneIndexForEntry(
 }
 
 
+let videoSceneLoadEpochV3222 = 0;
+function clearVideoSceneListV3222() {
+  ++videoSceneLoadEpochV3222;
+  const list = document.getElementById('videoSceneList');
+  if (!list) return;
+  for (const img of list.querySelectorAll('img[src^="blob:"]')) {
+    try { URL.revokeObjectURL(img.src); } catch (_) {}
+  }
+  list.replaceChildren();
+  list.scrollTop = 0;
+}
 async function loadVideoScenes(
   entry
 ) {
@@ -109495,7 +109433,9 @@ async function loadVideoScenes(
 
   if (!list) return;
 
-  list.innerHTML = '';
+  clearVideoSceneListV3222();
+  const epochV3222 = videoSceneLoadEpochV3222;
+  const activeV3222 = () => epochV3222 === videoSceneLoadEpochV3222 && isVideoScenePanelOpen() && currentVideoEntry?.id === entry?.id;
 
   // 패널 닫힘 상태에서는 디스크 접근 자체를 하지 않는다.
   if (!isVideoScenePanelOpen()) {
@@ -109505,6 +109445,7 @@ async function loadVideoScenes(
   await ensureVideoSceneIndexForEntry(
     entry
   );
+  if (!activeV3222()) return;
 
   const names =
     getVideoSceneIndexNames(entry);
@@ -109541,6 +109482,7 @@ async function loadVideoScenes(
     현재 영상의 index 파일명만 직접 연다.
   */
   for (const name of names) {
+    if (!activeV3222()) return;
     try {
       const handle =
         await scenes.getFileHandle(
@@ -109567,6 +109509,7 @@ async function loadVideoScenes(
     }
   }
 
+  if (!activeV3222()) return;
   if (staleNames.length) {
     const stale =
       new Set(staleNames);
@@ -109594,6 +109537,7 @@ async function loadVideoScenes(
   ) {
     const file =
       await scene.handle.getFile();
+    if (!activeV3222()) return;
 
     const url =
       URL.createObjectURL(
@@ -109716,6 +109660,8 @@ async function loadVideoScenes(
         player.currentTime =
           scene.time;
 
+        // Selecting a scene is an explicit request to play from that position.
+        setVideoScenePanelOpen(false);
         player.play().catch(
           () => {}
         );
@@ -120360,10 +120306,14 @@ loadSubtitleForEntry(entry);
 
       if (generationV1133 !== videoPlayGenerationV1133) return;
       let actualPlaybackStarted = false;
-      try {
-        await player.play();
-        actualPlaybackStarted = true;
-      } catch (_) {}
+      if (!isVideoScenePanelOpen()) {
+        try {
+          await player.play();
+          actualPlaybackStarted = !player.paused;
+        } catch (_) {}
+      } else {
+        pauseVideoForSceneV3223();
+      }
 
       // 실제 재생화면에서 재생이 시작된 경우에만 횟수 +1
       if (actualPlaybackStarted) {
@@ -120380,6 +120330,7 @@ loadSubtitleForEntry(entry);
     setVideoTsNoticeV1133();
     document.getElementById('videoPlayerBody')?.classList.remove('videoTsPlayingV1133');
     currentVideoEntry = null;
+    setVideoScenePanelOpen(false);
     document.getElementById('videoPlayer')?.dispatchEvent(new CustomEvent('wv-video-edit-entry-v2647',{detail:null}));
     const layer = document.getElementById('videoPlayerLayer');
     const player = document.getElementById('videoPlayer');
@@ -168357,6 +168308,24 @@ document
       toggleVideoScenePanel();
     }
   );
+document.getElementById('videoSceneCloseV3222')?.addEventListener('click',event=>{
+  event.preventDefault();event.stopPropagation();setVideoScenePanelOpen(false);
+  document.getElementById('videoPlayer')?.focus({preventScroll:true});
+});
+// v3223: the wheel moves only the scene grid, including over its title/empty area.
+function scrollVideoSceneListV3223(event) {
+  if (event.ctrlKey) return; // preserve browser zoom gesture
+  const list = document.getElementById('videoSceneList');
+  if (!list || !isVideoScenePanelOpen()) return;
+  event.stopPropagation();
+  if (event.cancelable) event.preventDefault();
+  let delta = event.deltaY || 0;
+  if (event.deltaMode === 1) delta *= 16;
+  else if (event.deltaMode === 2) delta *= Math.max(1,list.clientHeight);
+  if (delta) list.scrollTop += delta;
+}
+document.getElementById('videoScenePanel')?.addEventListener('wheel',scrollVideoSceneListV3223,{passive:false});
+document.getElementById('videoPlayer')?.addEventListener('play',pauseVideoForSceneV3223);
   // 저장된 열림/닫힘 상태 복원
 setVideoScenePanelOpen(
   getVideoScenePanelOpen()
@@ -168563,7 +168532,7 @@ syncVideoPlaybackControls();
       if (window.WebViewerPortalCoverV1806?.isActive?.()) { videoAltSceneArmedV1862 = false; return; }
       const key = String(e.key || '').toLowerCase();
       // 기존 Esc 닫기는 입력 폼에 포커스가 있어도 작동한다.
-      if (key === 'escape') { videoAltSceneArmedV1862 = false; closeVideoPlayer(); return; }
+      if (key === 'escape') { videoAltSceneArmedV1862 = false; if(isVideoScenePanelOpen()){e.preventDefault();e.stopImmediatePropagation();setVideoScenePanelOpen(false);return;} closeVideoPlayer(); return; }
       if (videoShortcutEditingV1862(e.target)) { videoAltSceneArmedV1862 = false; return; }
       if (key === 'alt') {
         if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
@@ -185618,7 +185587,7 @@ GitHub 온라인에서도 연결한 PC 이미지를 우선 사용합니다. 나�
 (function viewerLatestVersionV788(){
   'use strict';
 
-  const VIEWER_BUILD_V789 = 3216;
+  const VIEWER_BUILD_V789 = 3223;
   // Expose the actual HTML build to the separate localhost update checker.
   window.viewerCurrentHtmlBuildV789 = VIEWER_BUILD_V789;
 
@@ -216923,10 +216892,11 @@ window.ComicExternalBatchesV1925=(()=>{'use strict';
   if(total>0&&chapters.length<total)throw Error('마루마루 회차 누락: 조회 '+chapters.length+' / 전체 '+total+'회. 저장·병합을 중단합니다.');
   return {chapters,title:titleFrom(doc,work.name),total:total||chapters.length};
  }
- async function fetchSeries(raw){
+ async function fetchSeries(raw,signal){
   const work=identity(raw),url=new URL(ENDPOINT);
   for(const [k,v] of Object.entries({mode:'detail',kind:work.kind,id:work.id,all_chapters:'1',site_base:work.base}))url.searchParams.set(k,v);
   const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),120000);
+  const stop=()=>ctrl.abort();if(signal?.aborted)stop();else signal?.addEventListener("abort",stop,{once:true});
   try{
    const r=await fetch(url,{cache:'no-store',signal:ctrl.signal});
    if(r.headers.get('X-WV-Marumaru')!=='v1671')throw Error('마루마루 연결기 v1671 이상이 필요합니다.');
@@ -216934,12 +216904,14 @@ window.ComicExternalBatchesV1925=(()=>{'use strict';
    if(r.headers.get('X-WV-Marumaru-Detail-Paging')!=='v1716')throw Error('전체 회차 조회가 가능한 마루마루 서버 연결기가 필요합니다.');
    const doc=new DOMParser().parseFromString(await r.text(),'text/html');
    return parse(doc,{...work,name:String(raw.name||'')});
-  }finally{clearTimeout(timer);}
+  }finally{clearTimeout(timer);signal?.removeEventListener("abort",stop);}
  }
- async function load(raw,sort='source'){
+ async function load(raw,sort='source',signal){
+  if(signal?.aborted)throw new DOMException("중단","AbortError");
   const key=identity(raw).key,now=Date.now();
   for(const [k,v] of cache)if(now-v.at>=CACHE_MS)cache.delete(k);
   let record=cache.get(key);
+  if(!record&&signal){const data=await fetchSeries(raw,signal);if(signal.aborted)throw new DOMException("중단","AbortError");record={data};cache.set(key,{at:Date.now(),data});while(cache.size>MAX_CACHE)cache.delete(cache.keys().next().value);}
   if(!record){
    let promise=pending.get(key);
    if(!promise){
@@ -218652,10 +218624,13 @@ window.ComicMarumaruZipV1688=(()=>{'use strict';
    a.href=url;a.download='WebViewer_1714_Marumaru_Download_Diagnostics.txt';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
  }
 
- const message=msg=>{if(!statusPanel){statusPanel=document.createElement('aside');statusPanel.id='marumaruDownloadStatusV1688';statusPanel.className='ililDownloadStatusV1581';const head=document.createElement('div');head.className='ililDownloadHeadV1581';const title=document.createElement('strong');title.textContent='마루마루 다운로드';const diag=document.createElement('button');diag.classList.add('wvDeveloperOnlyV1745');diag.textContent='진단 TXT';diag.title='주소 탐색·이미지 수신·ZIP 기록에 걸린 시간을 파일로 저장';diag.onclick=saveDiagnosticV1711;const stop=document.createElement('button');stop.classList.add('wvChapterStopV2214');stop.textContent='현재 중단';stop.onclick=()=>active?.controller.abort();const clear=document.createElement('button');clear.textContent='대기 취소';clear.onclick=()=>{for(const task of queue){if(!task.opts.auto&&task.opts.output!=='folder'&&task.opts.selection)void window.ComicIncompleteDownloadCleanupV1871.discardQueued(task.opts.selection);}queue.length=0;keys.clear();message('예약을 취소했습니다.')};const close=document.createElement('button');close.classList.add('wvChapterCloseV2214');close.textContent='×';close.onclick=()=>{if(!active){statusPanel.remove();statusPanel=null}};head.append(title,diag,stop,clear,close);statusPanel.append(head,document.createElement('div'),document.createElement('pre'));Object.assign(statusPanel.style,{position:'fixed',right:'16px',bottom:'14px',zIndex:2147483555,width:'min(380px,95vw)',background:'#172b40',border:'1px solid #5d85aa',borderRadius:'8px',padding:'12px',color:'#edf5ff',font:'12px sans-serif',boxShadow:'0 5px 18px #000b'});document.body.append(statusPanel)}statusPanel.children[1].textContent=msg;statusPanel.children[2].textContent=queue.length?'대기 '+queue.length+'건 · '+queue.slice(0,5).map(j=>j.opts.work.name).join(' / '):'';progressV2214.ensure();};
- async function chaptersFor(work){
+ function cancelCurrentV3220(){if(active&&!active.controller.signal.aborted){window.WebViewerPublicDownloadV2145?.markStoppingV3220(active.publicQueueTokenV3220);active.controller.abort();message('중단 처리 중…');}}
+ function clearQueueV3220(){const had=queue.length;for(const task of queue){if(task.opts.publicQueueTokenV2150)window.dispatchEvent(new CustomEvent("wv-public-direct-settled-v2150",{detail:{token:task.opts.publicQueueTokenV2150,site:"marumaru",status:"대기 취소"}}));keys.delete(task.key);if(task.opts.historyUrlV2184)window.ComicExternalDirectHistoryV2131?.finished('marumaru',task.opts.historyUrlV2184,'대기 취소','사용자가 다운로드 대기를 취소했습니다.');if(!task.opts.auto&&task.opts.output!=='folder'&&task.opts.selection)void window.ComicIncompleteDownloadCleanupV1871.discardQueued(task.opts.selection);}queue.length=0;if(had)message('대기 항목을 취소했습니다.');}
+ function cancelV3220(){clearQueueV3220();cancelCurrentV3220();}
+ const message=msg=>{if(!statusPanel){statusPanel=document.createElement('aside');statusPanel.id='marumaruDownloadStatusV1688';statusPanel.className='ililDownloadStatusV1581';const head=document.createElement('div');head.className='ililDownloadHeadV1581';const title=document.createElement('strong');title.textContent='마루마루 다운로드';const diag=document.createElement('button');diag.classList.add('wvDeveloperOnlyV1745');diag.textContent='진단 TXT';diag.title='주소 탐색·이미지 수신·ZIP 기록에 걸린 시간을 파일로 저장';diag.onclick=saveDiagnosticV1711;const stop=document.createElement('button');stop.classList.add('wvChapterStopV2214');stop.textContent='현재 중단';stop.onclick=cancelCurrentV3220;const clear=document.createElement('button');clear.textContent='대기 취소';clear.className='wvQueueCancelV3220';clear.onclick=()=>{window.WebViewerPublicDownloadV2145?.cancelPendingV3220('marumaru');clearQueueV3220();};const all=document.createElement('button');all.textContent='전체 취소';all.className='wvQueueCancelV3220';all.onclick=()=>{const shared=window.WebViewerPublicDownloadV2145;if(shared?.cancelSiteV3220)shared.cancelSiteV3220('marumaru');else cancelV3220();};const close=document.createElement('button');close.classList.add('wvChapterCloseV2214');close.textContent='×';close.onclick=()=>{if(!active){statusPanel.remove();statusPanel=null}};head.style.flexWrap="wrap";head.append(title,diag,stop,clear,all,close);statusPanel.append(head,document.createElement('div'),document.createElement('pre'));Object.assign(statusPanel.style,{position:'fixed',right:'16px',bottom:'14px',zIndex:2147483555,width:'min(380px,95vw)',background:'#172b40',border:'1px solid #5d85aa',borderRadius:'8px',padding:'12px',color:'#edf5ff',font:'12px sans-serif',boxShadow:'0 5px 18px #000b'});document.body.append(statusPanel)}statusPanel.children[1].textContent=msg;statusPanel.children[2].textContent=queue.length?'대기 '+queue.length+'건 · '+queue.slice(0,5).map(j=>j.opts.work.name).join(' / '):'';progressV2214.ensure();};
+ async function chaptersFor(work,signal){
    // v2217: The same canonical chapter list and host-specific short-lived cache as the merge chooser.
-   const data=await window.WVMarumaruChapterIndexV2217.load(work,'newest');
+   const data=await window.WVMarumaruChapterIndexV2217.load(work,'newest',signal);
    if(!data.episodes.length)throw Error('회차 목록을 가져올 수 없습니다.');
    return data.episodes;
   }
@@ -218736,7 +218711,7 @@ window.ComicMarumaruZipV1688=(()=>{'use strict';
      return false;
    }
  }
- async function perform(opts){const job={controller:new AbortController()};diagStartV1711(job,opts);active=job;let writer=null,folder=null,total=0,done=0,complete=false,handle=null,partialSavedV2184=false,errorReasonV2184='';const cleanup=window.ComicIncompleteDownloadCleanupV1871.scope();
+ async function perform(opts){const job={controller:new AbortController(),publicQueueTokenV3220:opts.publicQueueTokenV2150};diagStartV1711(job,opts);active=job;let writer=null,folder=null,total=0,done=0,complete=false,handle=null,partialSavedV2184=false,errorReasonV2184='';const cleanup=window.ComicIncompleteDownloadCleanupV1871.scope();
    const work=opts.work,base=downloadNameV1694(work,opts.episode,opts.group);
    const failedPages=[],skippedChapters=[],unavailableChapters=[],completedIdsV2220=[],unavailableIdsV2220=[],cacheCheckpointsV2220=[];
    let skipsAlreadyCountedV2398=0;   try{let sink=null,root=null;const prepareStartedV1711=tickV1711();
@@ -218747,7 +218722,7 @@ window.ComicMarumaruZipV1688=(()=>{'use strict';
     else{if(root)handle=await window.ComicDownloadModesV1506.uniqueFile(root,base,opts.output);if(handle){if(!opts.mergeV1856)await cleanup.trackFile(handle,root);sink=await handle.createWritable();}writer=new ZipStream(sink);}
     diagLogV1711(job,'저장 준비','파일/폴더 열기',tickV1711()-prepareStartedV1711);progressV2214.begin();
     const episodeListStartedV1711=tickV1711();
-    const fetchedEpisodesV2216=opts.episode?[opts.episode]:(opts.episodes?.length?opts.episodes:await chaptersFor(work));
+    const fetchedEpisodesV2216=opts.episode?[opts.episode]:(opts.episodes?.length?opts.episodes:await chaptersFor(work,job.controller.signal));
     const episodes=opts.episode?fetchedEpisodesV2216:chaptersOldestFirstV2216(fetchedEpisodesV2216);
     diagLogV1711(job,'회차 목록','총 '+episodes.length+'개 · ZIP 첫화부터 최신화 순서',tickV1711()-episodeListStartedV1711);if(job.diagnostic)job.diagnostic.chapters=episodes.length;
     if(!episodes.length)throw Error('회차가 없습니다.');
@@ -219125,7 +219100,7 @@ window.ComicMarumaruZipV1688=(()=>{'use strict';
      if(!completed)ctx.onProgress?.('저장 실패 또는 사용자 중단 · 파일을 확인해 주세요.');
    }
  }
- return {saveReceivedV2192,open,openChapterListV2188,start:enqueue,prefs,cancel:()=>{for(const task of queue){if(!task.opts.auto&&task.opts.output!=='folder'&&task.opts.selection)void window.ComicIncompleteDownloadCleanupV1871.discardQueued(task.opts.selection);}queue.length=0;if(active)active.controller.abort()},queued:()=>queue.length,active:()=>!!active,diagnosticTextV1711,saveDiagnosticV1711,downloadForDisplayMergeV1856:async({work,episodes,handle,onProgress})=>{if(active)throw Error('마루마루 저장 작업 진행 중');const clean=asWork(work);if(!validWork(clean))throw Error('마루마루 작품 정보가 올바르지 않습니다.');onProgress?.('마루마루 이미지 다운로드 시작');return perform({work:clean,episodes,output:'zip',format:'original',quality:90,selection:Promise.resolve({handle}),auto:false,mergeV1856:true});}};
+ return {saveReceivedV2192,open,openChapterListV2188,start:enqueue,prefs,cancel:cancelV3220,queued:()=>queue.length,active:()=>!!active,diagnosticTextV1711,saveDiagnosticV1711,downloadForDisplayMergeV1856:async({work,episodes,handle,onProgress})=>{if(active)throw Error('마루마루 저장 작업 진행 중');const clean=asWork(work);if(!validWork(clean))throw Error('마루마루 작품 정보가 올바르지 않습니다.');onProgress?.('마루마루 이미지 다운로드 시작');return perform({work:clean,episodes,output:'zip',format:'original',quality:90,selection:Promise.resolve({handle}),auto:false,mergeV1856:true});}};
 
 })();
 </script>
@@ -224413,7 +224388,7 @@ window.ComicExternalChapterPacerV2102=(()=>{'use strict';
       }
       // Interactive dialogs have their own abort signal. Do not join a
       // previous dialog's already-cancelled single-flight request.
-      if(args.mode==='detail'&&signal)return fetchDoc({...args,forceV2101:true},signal);
+      if(signal)return fetchDoc({...args,forceV2101:true},signal);
       return metadataCacheV2101.singleFlight('ililtoon:'+loc.key,
         ()=>fetchDoc({...args,forceV2101:true},signal));
     }
@@ -224603,7 +224578,7 @@ window.ComicExternalChapterPacerV2102=(()=>{'use strict';
       btn.append(frame,cap);btn.onclick=()=>void detail(w);item.classList.add('ililRemoteCardV1583');item.style.position='relative';
       const save=E('button','⬇','hitomiCaptionActionV1519 hitomiCaptionSaveV1519 ililCaptionDownloadV1583');
       save.type='button';save.title='일일툰 작품 전체 다운로드 · 퀵저장 ON이면 마지막 설정으로 즉시 저장';save.setAttribute('aria-label','일일툰 작품 전체 다운로드');
-      save.onclick=e=>{e.preventDefault();e.stopPropagation();const merge=window.ComicExternalChapterMergeV1942;merge?.open?merge.open('ililtoon',w):window.ComicIliltoonZipV1582?.open?.({work:w});};
+      save.onclick=e=>{e.preventDefault();e.stopPropagation();window.ComicIliltoonZipV1582?.open?.({work:w});};
       const db=window.ComicExternalFavoritesV1584;
       const heart=E('button',db?.has('일일툰',w.id)?'♥':'♡','externalCardHeartV1584');
       heart.type='button';heart.title='일일툰 즐겨찾기 추가/해제';heart.setAttribute('aria-label',heart.title);
@@ -224811,20 +224786,23 @@ async function openFavorites(){
       /^(다음|맨끝|끝|next|last)/i.test((a.textContent||'').trim()));
     if(!forward&&last>0&&last>=page)episodeLastPageV1646.set(key,last);
   }
-  async function getEpisodePage(work,page){
+  async function getEpisodePage(work,page,signal){
+    signal?.throwIfAborted();
     const key=cacheKey(work);let byPage=episodePages.get(key);
     if(!byPage){byPage=new Map();episodePages.set(key,byPage);}
     if(byPage.has(page))return byPage.get(page);
     const waitKey=key+':'+page;
-    if(episodePagePendingV1646.has(waitKey))return episodePagePendingV1646.get(waitKey);
+    if(!signal&&episodePagePendingV1646.has(waitKey))return episodePagePendingV1646.get(waitKey);
     const pending=(async()=>{
-      const doc=await fetchDoc({mode:'detail',term:work.name,id:work.id,page});
+      const doc=await fetchDoc({mode:'detail',term:work.name,id:work.id,page},signal);
+      signal?.throwIfAborted();
       const eps=parseEpisodes(doc);
       rememberEpisodePagerV1646(key,doc,page);
       if(page===1)window.ComicExternalReadProgressV1612?.rememberLatest?.('일일툰',work.id,eps);
       byPage.set(page,eps);
       return eps;
     })();
+    if(signal)return pending;
     episodePagePendingV1646.set(waitKey,pending);
     try{return await pending;}finally{episodePagePendingV1646.delete(waitKey);}
   }
@@ -224959,7 +224937,7 @@ async function openFavorites(){
       const link=E('a','원본 사이트에서 열기');link.href=siteWork(work);link.target='_blank';link.rel='noopener noreferrer';intro.append(link);info.append(intro);
       area.replaceChildren(info,E('p',page+'페이지 · '+eps.length+'개 회차'));
       const saveAll=E('button','⬇ 전체회차 ZIP 저장','ililZipAllV1581');saveAll.type='button';saveAll.title='전체 회차 ZIP/CBZ 저장 · 자동저장/퀵저장 설정 연동';
-      saveAll.onclick=()=>{const merge=window.ComicExternalChapterMergeV1942;merge?.open?merge.open('ililtoon',work):window.ComicIliltoonZipV1582?.open?.({work});};
+      saveAll.onclick=()=>{window.ComicIliltoonZipV1582?.open?.({work});};
       // v1848: Both bulk actions share the established Ililtoon archive saver.
       const saveSelected=E('button','☑ 선택 회차 저장','ililZipAllV1581 ililZipPartV1848');
       saveSelected.type='button';saveSelected.title='원하는 회차만 체크하거나 2~5 범위를 지정해 하나의 ZIP/CBZ로 저장';
@@ -226196,7 +226174,8 @@ window.ComicToonkorDirectURLV2122=(()=>{'use strict';
   // v1763: Toonkor chapter detail is the list as shown in the initial HTML.
   // Repeated chapter numbers (and even repeated URLs on distinct source rows) are valid
   // list entries. Do not force Chrome or ?page=2 solely because declaredTotal differs.
-  async function fetchCompleteDetailV1717(path, initial=null, preferFreshV1771=false, siteBaseV2129=null){
+  async function fetchCompleteDetailV1717(path, initial=null, preferFreshV1771=false, siteBaseV2129=null,signal){
+    if(signal?.aborted)throw new DOMException("중단","AbortError");
     const traceRunV1762=toonkorDetailTimingV1762.begin(path);
     try{
       const listCacheV1767=(initial||preferFreshV1771||siteBaseV2129)?null:toonkorWorkChaptersV1767.get(path);
@@ -226209,7 +226188,7 @@ window.ComicToonkorDirectURLV2122=(()=>{'use strict';
           declared:listCacheV1767.declaredTotal||0,chromeRequested:false,extraPageRequests:0,cacheHit:true});
         return listCacheV1767;
       }
-      const doc=initial||await fetchDoc({mode:'detail',path,page:1,siteBase:siteBaseV2129});
+      const doc=initial||await fetchDoc({mode:'detail',path,page:1,siteBase:siteBaseV2129},signal);
       const start=performance.now();
       const original=parseDetail(doc);
       const extractMs=Number((performance.now()-start).toFixed(1));
@@ -226365,7 +226344,7 @@ window.ComicToonkorDirectURLV2122=(()=>{'use strict';
   // retry invalid adapter versions, invalid paths, or persistent 4xx responses.
   // Coalesce the same request: rapid double clicks must not flood the 18769 relay.
   const pendingDocsV1697=new Map();
-  const waitDocV1697=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+  const waitDocV1697=(ms,signal)=>new Promise((resolve,reject)=>{if(signal?.aborted){reject(new DOMException('중단','AbortError'));return;}const stop=()=>{clearTimeout(t);reject(new DOMException('중단','AbortError'));};const t=setTimeout(()=>{signal?.removeEventListener('abort',stop);resolve();},ms);signal?.addEventListener('abort',stop,{once:true});});
   const wv1701ResponseMeta=(res,expectedBase=SITE)=>{
     const names=['Cache-Control','Age','ETag','Last-Modified','Date','CF-Cache-Status','X-Cache','Via','Vary','Content-Type'];
     const cacheHeaders={};for(const n of names){const v=res.headers.get(n);if(v)cacheHeaders[n]=v.slice(0,180);}
@@ -226375,12 +226354,13 @@ window.ComicToonkorDirectURLV2122=(()=>{'use strict';
       cacheMode:'no-store',responseType:res.type||'',cacheHeaders};
   };
   const wv1701Fingerprint=html=>{let h=2166136261;for(let i=0;i<html.length;i++)h=Math.imul(h^html.charCodeAt(i),16777619);return (h>>>0).toString(16).padStart(8,'0');};
-  const fetchDoc=async args=>{
+  const fetchDoc=async (args,signal)=>{
+    if(signal?.aborted)throw new DOMException("중단","AbortError");
     // v1718: Fast HTTP is the default for every chapter. The caller explicitly
     // passes render:1 ONLY when no image URLs were found or image loading failed.
     // Earlier builds unconditionally started Chrome for every chapter here.
     const url=buildURL(args);
-    const earlier=pendingDocsV1697.get(url);if(earlier)return earlier;
+    const earlier=!signal&&pendingDocsV1697.get(url);if(earlier)return earlier;
     const operation=(async()=>{
       // v1766: first native episode request gets ONE chance. Previously three
       // 502 attempts consumed retry delays despite identical wsarecv failures.
@@ -226390,14 +226370,15 @@ window.ComicToonkorDirectURLV2122=(()=>{'use strict';
         const traceAttemptV1762=args.mode==='detail'?{mode:'detail',page:Number(args.page)||1,attempt:attempt+1,renderRequested:!!args.render}:null;
         const episodeAttemptV1765=args.mode==='episode'?{attempt:attempt+1,render:!!args.render,started:performance.now()}:null;
         const requestAtV1762=traceAttemptV1762?performance.now():0;
-        try{res=await fetch(url,{cache:'no-store'});
+        try{res=await fetch(url,{cache:'no-store',signal});
           if(traceAttemptV1762)traceAttemptV1762.serverWaitMs=Number((performance.now()-requestAtV1762).toFixed(1));}
         catch(err){
+          if(signal?.aborted||err?.name==='AbortError')throw err;
           if(episodeAttemptV1765)toonkorReaderTimingV1765.request({attempt:episodeAttemptV1765.attempt,render:episodeAttemptV1765.render,waitMs:performance.now()-episodeAttemptV1765.started,error:String(err?.message||err)});
           if(traceAttemptV1762){traceAttemptV1762.error=String(err?.message||err);traceAttemptV1762.serverWaitMs=Number((performance.now()-requestAtV1762).toFixed(1));toonkorDetailTimingV1762.row(toonkorDetailTimingV1762.active,traceAttemptV1762);}
           window.WVToonkorDiagV1699?.request?.({mode:args.mode,path:args.path||'',attempt:attempt+1,error:String(err?.message||err)});
           if(attempt>=maxAttemptsV1766-1)throw Error('툰코 연결기 네트워크 오류: '+String(err?.message||err));
-          await waitDocV1697(1200*(attempt+1));continue;
+          await waitDocV1697(1200*(attempt+1),signal);continue;
         }
         try{
           verifyBuildV1662(res,args.siteBase||SITE);
@@ -226440,11 +226421,11 @@ window.ComicToonkorDirectURLV2122=(()=>{'use strict';
         if(traceAttemptV1762){traceAttemptV1762.status=res.status;traceAttemptV1762.error=reason;traceAttemptV1762.render=res.headers.get('X-WV-Toonkor-Render')||'';toonkorDetailTimingV1762.row(toonkorDetailTimingV1762.active,traceAttemptV1762);}
         window.WVToonkorDiagV1699?.request?.({mode:args.mode,path:args.path||'',attempt:attempt+1,http:res.status,build:res.headers.get('X-WV-Toonkor-Build')||'',message:reason,...wv1701ResponseMeta(res,args.siteBase||SITE)});
         if(attempt>=maxAttemptsV1766-1||![429,502,503,504].includes(res.status)||/Chrome:/.test(reason))throw Error(reason);
-        await waitDocV1697(1200*(attempt+1));
+        await waitDocV1697(1200*(attempt+1),signal);
       }
       throw Error('툰코 상세정보 조회 실패');
     })();
-    pendingDocsV1697.set(url,operation);
+    if(!signal)pendingDocsV1697.set(url,operation);
     try{return await operation;}finally{if(pendingDocsV1697.get(url)===operation)pendingDocsV1697.delete(url);}
   };
   async function diagnoseFiltersV1662(){
@@ -227450,13 +227431,17 @@ window.ComicToonkorZipV1605=(()=>{
  const waiting=[],keys=new Set();let active=null,panel=null,batchModeV2130=false,latestProbeV2138='',lastChromeTargetV2139=null;
  let publicModeV2145=false,publicStatsV2145={success:0,failed:0,chapter:0,total:0,checked:0,pageTotal:0};
  const progressV2214=window.WebViewerChapterProgressV2214(()=>panel);
- const message=msg=>{if(!panel){panel=document.createElement('aside');panel.id='toonkorDownloadStatusV1605'+(slotV2130?'-'+slotV2130:'');panel.className='ililDownloadStatusV1581';
+ function cancelCurrentV3220(){if(active&&!active.stop){active.stop=true;window.WebViewerPublicDownloadV2145?.markStoppingV3220(active.publicQueueTokenV3220);active.controller.abort();message('중단 처리 중…');}}
+ function clearQueueV3220(){const had=waiting.length;for(const task of waiting){if(task.opts.publicQueueTokenV2150)window.dispatchEvent(new CustomEvent("wv-public-direct-settled-v2150",{detail:{token:task.opts.publicQueueTokenV2150,site:"toonkor",status:"대기 취소"}}));keys.delete(task.key);if(task.opts?.historyUrlV2131)window.ComicExternalDirectHistoryV2131?.finished('toonkor',task.opts.historyUrlV2131,'대기 취소','사용자가 다운로드 대기를 취소했습니다.');if(!task.opts.auto&&task.opts.output!=='folder'&&task.opts.selection)void window.ComicIncompleteDownloadCleanupV1871.discardQueued(task.opts.selection);}waiting.length=0;if(had)message('대기 항목을 취소했습니다.');}
+ function cancelV3220(){clearQueueV3220();cancelCurrentV3220();}
+ const message=msg=>{if(!panel){panel=document.createElement('aside');panel.id='toonkorDownloadStatusV1605' +(slotV2130?'-'+slotV2130:'');panel.className='ililDownloadStatusV1581';
   const top=document.createElement('div');top.className='ililDownloadHeadV1581';const title=document.createElement('strong');title.textContent='툰코 다운로드'+(batchModeV2130?' '+(slotV2130+1)+'/4':'');
   // v2154: developer progress is folded by default. The download engine and detailed log remain unchanged.
   const foldV2154=document.createElement('button');foldV2154.type='button';foldV2154.className='wvDevDownloadToggleV2154';foldV2154.textContent='펼치기';foldV2154.setAttribute('aria-expanded','false');
   foldV2154.onclick=()=>{const opened=panel.classList.toggle('wvDevDownloadExpandedV2154');foldV2154.textContent=opened?'접기':'펼치기';foldV2154.setAttribute('aria-expanded',String(opened));};
-  const stop=document.createElement('button');stop.classList.add('wvDevDownloadStopV2154','wvChapterStopV2214');stop.textContent='현재 중단';stop.onclick=()=>{if(active){active.stop=true;active.controller.abort();}};
-  const clear=document.createElement('button');clear.textContent='대기 취소';clear.onclick=()=>{for(const task of waiting){if(task.opts?.historyUrlV2131)window.ComicExternalDirectHistoryV2131?.finished('toonkor',task.opts.historyUrlV2131,'대기 취소','사용자가 다운로드 대기를 취소했습니다.');if(!task.opts.auto&&task.opts.output!=='folder'&&task.opts.selection)void window.ComicIncompleteDownloadCleanupV1871.discardQueued(task.opts.selection);}waiting.length=0;keys.clear();message('대기 항목을 취소했습니다.');};
+   const stop=document.createElement('button');stop.classList.add('wvDevDownloadStopV2154','wvChapterStopV2214');stop.textContent='현재 중단';stop.onclick=cancelCurrentV3220;
+   const clear=document.createElement('button');clear.textContent='대기 취소';clear.className='wvQueueCancelV3220';clear.onclick=()=>{window.WebViewerPublicDownloadV2145?.cancelPendingV3220('toonkor');clearQueueV3220();};
+   const all=document.createElement('button');all.textContent='전체 취소';all.className='wvQueueCancelV3220';all.onclick=()=>{const shared=window.WebViewerPublicDownloadV2145;if(shared?.cancelSiteV3220)shared.cancelSiteV3220('toonkor');else cancelV3220();};
   const close=document.createElement('button');close.classList.add('wvDevDownloadCloseV2154','wvChapterCloseV2214');close.textContent='×';close.onclick=()=>{if(!active){panel.remove();panel=null;}};
   const copyProbeV2138=document.createElement('button');copyProbeV2138.textContent='진단 복사';copyProbeV2138.onclick=()=>{if(latestProbeV2138)void navigator.clipboard?.writeText(latestProbeV2138).catch(()=>{});};
   const chromeDOMV2139=document.createElement('button');chromeDOMV2139.textContent='Chrome 실패지점 검사';chromeDOMV2139.dataset.chromeDomV2139='1';
@@ -227464,8 +227449,8 @@ window.ComicToonkorZipV1605=(()=>{
    try{const txt=await chromeDOMRunV2139(lastChromeTargetV2139);latestProbeV2138+='\n\n'+txt;message('Chrome 화면 진단 완료 · 진단 복사로 전체 결과 복사 가능');}
    catch(e){latestProbeV2138+='\nChrome 화면 진단 실패: '+String(e?.message||e);message('Chrome 화면 진단 실패 · 진단 복사로 오류 확인');}
    finally{chromeDOMV2139.disabled=false;}};
-  top.style.flexWrap='wrap';top.style.columnGap='6px';title.style.whiteSpace='nowrap';for(const button of [stop,clear,copyProbeV2138,chromeDOMV2139,close]){button.style.whiteSpace='nowrap';button.style.flexShrink='0';}
-  top.append(title,foldV2154,stop,clear,copyProbeV2138,chromeDOMV2139,close);panel.append(top,document.createElement('div'),document.createElement('pre'));panel.classList.add('wvDevDownloadFoldV2154');
+  top.style.flexWrap='wrap';top.style.columnGap='6px';title.style.whiteSpace='nowrap';for(const button of [stop,clear,all,copyProbeV2138,chromeDOMV2139,close]){button.style.whiteSpace='nowrap';button.style.flexShrink='0';}
+  top.append(title,foldV2154,stop,clear,all,copyProbeV2138,chromeDOMV2139,close);panel.append(top,document.createElement('div'),document.createElement('pre'));panel.classList.add('wvDevDownloadFoldV2154');
   Object.assign(panel.style,{position:'fixed',right:'16px',bottom:'14px',zIndex:2147483555,boxSizing:'border-box',width:'min(570px,calc(100vw - 32px))',background:'#172b40',border:'1px solid #5d85aa',borderRadius:'8px',padding:'12px',color:'#edf5ff',font:'12px sans-serif',boxShadow:'0 5px 18px #000b'});document.body.append(panel);if(batchModeV2130){panel.style.bottom=(10+slotV2130*143)+'px';panel.style.maxHeight='135px';panel.style.width='min(660px,calc(100vw - 32px))';}}
   if(batchModeV2130){panel.style.bottom=(10+slotV2130*143)+'px';panel.style.maxHeight='135px';panel.style.width='min(660px,calc(100vw - 32px))';}
   else{panel.style.bottom='14px';panel.style.maxHeight='';panel.style.width='min(570px,calc(100vw - 32px))';}
@@ -227600,7 +227585,7 @@ window.ComicToonkorZipV1605=(()=>{
    }
  }
  async function perform(opts){const api=window.ComicToonkorV1588;if(!api?.fetchDoc)throw Error('툰코 목록 연결 없음');
-  const job={controller:new AbortController(),stop:false,siteBase:opts.siteBase||null};let quotaTokenV2146=null;active=job;publicModeV2145=!!opts.simpleV2145;latestProbeV2138='';lastChromeTargetV2139=null;let writer=null,folder=null,incompleteV2137=null;const cleanup=window.ComicIncompleteDownloadCleanupV1871.scope();
+  const job={controller:new AbortController(),stop:false,publicQueueTokenV3220:opts.publicQueueTokenV2150,siteBase:opts.siteBase||null};let quotaTokenV2146=null;active=job;publicModeV2145=!!opts.simpleV2145;latestProbeV2138='';lastChromeTargetV2139=null;let writer=null,folder=null,incompleteV2137=null;const cleanup=window.ComicIncompleteDownloadCleanupV1871.scope();
   const baseName=(opts.group?'['+safe(opts.group,40)+'] ':'')+(opts.episode?safe(opts.episode.title,120):safe(opts.work.name,105)+(opts.selectedChaptersV2156?'_선택'+opts.episodes.length+'회차':'_전체회차'))+'_[툰코]';
   try{let sink=null,handle=null,root=null;
     if(opts.batchParentV2129){root=await opts.batchParentV2129;if(!root?.getDirectoryHandle)throw Error('다중 URL 저장 폴더를 찾을 수 없습니다.');}
@@ -227609,7 +227594,7 @@ window.ComicToonkorZipV1605=(()=>{
     if(opts.output==='folder'){const parent=root||handle;if(!parent?.getDirectoryHandle)throw Error('폴더 저장 위치를 선택해 주세요.');folder=await cleanup.createFolder(parent,safe(baseName,100)+'_'+Date.now());}
     else{if(root)handle=await window.ComicDownloadModesV1506.uniqueFile(root,baseName,opts.output);if(handle){if(!opts.mergeV1856)await cleanup.trackFile(handle,root);sink=await handle.createWritable();}writer=new ZipStream(sink);}
     progressV2214.begin();let chapters=opts.episode?[opts.episode]:opts.episodes;
-    if(!chapters){message('전체 작품 회차 조회 중…');const full=await api.fetchCompleteDetailV1717(opts.work.path,null,false,job.siteBase);if(!full.complete)throw Error('회차 누락: '+full.episodes.length+'/'+full.declaredTotal+'개만 조회되어 전체 저장을 중단했습니다.');chapters=full.episodes;
+    if(!chapters){message('전체 작품 회차 조회 중…');const full=await api.fetchCompleteDetailV1717(opts.work.path,null,false,job.siteBase,job.controller.signal);if(!full.complete)throw Error('회차 누락: '+full.episodes.length+'/'+full.declaredTotal+'개만 조회되어 전체 저장을 중단했습니다.');chapters=full.episodes;
       if(opts.historyUrlV2131&&!opts.episode&&!opts.mergeV1856){
         const actual=String(full.title||'').replace(/\s*-\s*툰코(?:\(Toonkor\))?\s*$/iu,'').trim();
         if(actual)opts.work.name=actual;
@@ -228001,7 +227986,7 @@ window.ComicToonkorZipV1605=(()=>{
    go.onclick=()=>{const p={format:selected(fm),output:selected(out),quality:+quality.value,group:group.value.trim()};savePrefs(p);shade.remove();enqueue(opts,p);};
    buttons.append(cancel,go);box.append(buttons);shade.append(box);shade.onclick=e=>{if(e.target===shade)shade.remove();};document.body.append(shade);return true;
  }
- return {open,start:enqueue,cancel:()=>{for(const job of waiting){if(job.opts?.historyUrlV2131)window.ComicExternalDirectHistoryV2131?.finished('toonkor',job.opts.historyUrlV2131,'대기 취소','사용자가 다운로드 대기를 취소했습니다.');}waiting.length=0;if(active){active.stop=true;active.controller.abort();}},queued:()=>waiting.length,active:()=>!!active,prefs,downloadForDisplayMergeV1856:async({work,episodes,handle,onProgress})=>{if(active)throw Error('툰코 저장 작업 진행 중');onProgress?.('툰코 이미지 다운로드 시작');return perform({work,episodes,siteBase:work?.siteBase||null,output:'zip',format:'original',quality:90,selection:Promise.resolve({handle}),auto:false,mergeV1856:true});}};
+ return {open,start:enqueue,cancel:cancelV3220,queued:()=>waiting.length,active:()=>!!active,prefs,downloadForDisplayMergeV1856:async({work,episodes,handle,onProgress})=>{if(active)throw Error('툰코 저장 작업 진행 중');onProgress?.('툰코 이미지 다운로드 시작');return perform({work,episodes,siteBase:work?.siteBase||null,output:'zip',format:'original',quality:90,selection:Promise.resolve({handle}),auto:false,mergeV1856:true});}};
 
  }; // end independent Toonkor engine
  const enginesV2130=[makeWorkerV2130(0)];
@@ -228528,14 +228513,15 @@ window.ComicNewtokiZipV1725=(()=>{
          try{active.partialSelectionV2124=Promise.resolve(showSaveFilePicker({suggestedName:active.partialFileV2124,types:[{description:'부분 저장 ZIP/CBZ',accept:{'application/zip':['.'+active.partialOutputV2124]}}]})).catch(e=>{appendLogV2123('부분 저장 파일 선택 취소/실패 · '+String(e?.name||e),'warn');return null;});}
          catch(e){appendLogV2123('부분 저장 파일 선택 오류 · '+String(e?.message||e),'warn');}
        }
-       appendLogV2123('사용자가 현재 작업 중단을 요청했습니다. IndexedDB 검증 이미지로 [일부] 파일을 만듭니다.','warn');active.stop=true;active.controller.abort();
-     }else if(paused){keys.delete(paused.key);paused=null;message('중단한 작업을 취소했습니다.');}};
+       appendLogV2123('사용자가 현재 작업 중단을 요청했습니다. IndexedDB 검증 이미지로 [일부] 파일을 만듭니다.','warn');active.stop=true;window.WebViewerPublicDownloadV2145?.markStoppingV3220(active.publicQueueTokenV3220);active.controller.abort();message('중단 처리 중…');
+      }else if(paused){cancelPausedV3220();message('중단한 작업을 취소했습니다.');}};
      const partial=document.createElement('button');partial.type='button';partial.className='newtokiDownloadPartialV2124';partial.textContent='일부 파일 저장';partial.hidden=true;partial.onclick=()=>{void saveManualPartialV2124();};
      const retry=document.createElement('button');retry.type='button';retry.className='newtokiDownloadRetryV2123';retry.textContent='중단 작업 재개';retry.hidden=true;retry.onclick=()=>{void retryPausedV2118();};
      const human=document.createElement('button');human.type='button';human.className='newtokiDownloadHumanV2123';human.textContent='로그인·사람 확인';human.hidden=true;human.onclick=()=>void humanBrowserV2123();
-     const clear=document.createElement('button');clear.type='button';clear.textContent='대기 취소';clear.onclick=()=>{for(const task of waiting){if(!task.opts.auto&&task.opts.output!=='folder'&&task.opts.selection)void window.ComicIncompleteDownloadCleanupV1871.discardQueued(task.opts.selection);keys.delete(task.key);}waiting.length=0;if(paused){keys.delete(paused.key);paused=null;}message('대기 항목을 취소했습니다.');};
+     const clear=document.createElement('button');clear.type='button';clear.textContent='대기 취소';clear.className='wvQueueCancelV3220';clear.onclick=()=>{window.WebViewerPublicDownloadV2145?.cancelPendingV3220('newtoki');clearQueueV3220();};
+      const all=document.createElement('button');all.type='button';all.textContent='전체 취소';all.className='wvQueueCancelV3220';all.onclick=()=>{const shared=window.WebViewerPublicDownloadV2145;if(shared?.cancelSiteV3220)shared.cancelSiteV3220('newtoki');else cancelV3220();};
      const close=document.createElement('button');close.type='button';close.classList.add('wvDevDownloadCloseV2154');close.textContent='×';close.title='상태창만 닫습니다';close.onclick=()=>{if(!active){panel.remove();panel=null;if(timerV2123){clearInterval(timerV2123);timerV2123=null;}}};
-     top.append(title,foldV2154,mode,copy,stop,partial,retry,human,clear,close);
+     top.append(title,foldV2154,mode,copy,stop,partial,retry,human,clear,all,close);
      const summary=document.createElement('div');summary.className='newtokiDownloadSummaryV2123';summary.style.cssText='line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;';
      const heartbeat=document.createElement('div');heartbeat.className='newtokiDownloadHeartbeatV2123';heartbeat.style.cssText='color:#b6d5f0;font-size:11px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere;margin-top:4px;';
      const queue=document.createElement('div');queue.className='newtokiDownloadQueueV2123';queue.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px;color:#c5d4e6;';
@@ -228847,7 +228833,7 @@ window.ComicNewtokiZipV1725=(()=>{
  async function perform(opts){
   window.ComicNewtokiAccessGuardV2099?.assertAllowed?.();
   const api=window.ComicNewtokiV1721;if(!api?.chapterImagesV1725||!api?.fetchCompleteEpisodesV1725)throw Error('뉴토끼 이미지 조회 기능이 없습니다.');
-  const job={controller:new AbortController(),stop:false,stableV2257:!window.WVDownloadSpeedV2256?.fast?.(),proxyRoutesV2125:new Map(),siteBase:opts.work?.siteBase||window.WebViewerSiteAddressesV1653.get('newtoki')};let quotaTokenV2146=null;active=job;publicModeV2145=!!opts.simpleV2145;const parallelV2127Selected=parallelV2127(opts.parallel);
+  const job={controller:new AbortController(),stop:false,publicQueueTokenV3220:opts.publicQueueTokenV2150,stableV2257:!window.WVDownloadSpeedV2256?.fast?.(),proxyRoutesV2125:new Map(),siteBase:opts.work?.siteBase||window.WebViewerSiteAddressesV1653.get('newtoki')};let quotaTokenV2146=null;active=job;publicModeV2145=!!opts.simpleV2145;const parallelV2127Selected=parallelV2127(opts.parallel);
   performanceV2125.chapters.length=0;performanceV2125.minutes.length=0;
   for(const key of Object.keys(transportStatsV2124)){if(key==='failures')transportStatsV2124.failures={};else transportStatsV2124[key]=0;}
   jobStartV2123=Date.now();captchaV2123='감지되지 않음 (확정 아님)';appendLogV2123('작업 시작 · '+(opts.episode?'회차 한 편':'전체 작품')+' · 저장 '+String(opts.output||'zip').toUpperCase()+' · 이미지 동시 '+parallelV2127Selected+'장 · 완료 즉시 슬롯 보충','info',true);let writer=null,folder=null,handle=null,root=null;const cleanup=window.ComicIncompleteDownloadCleanupV1871.scope();
@@ -229203,7 +229189,10 @@ window.ComicNewtokiZipV1725=(()=>{
    const p={format:selected(fm),output:selected(out),quality:+quality.value,group:group.value.trim(),parallel:parallelV2127(selected(parallelFieldV2127)),downloadEngineV2215:engineV2215};savePrefs(p);shade.remove();enqueue(opts,p);};
    buttons.append(cancel,go);box.append(buttons);shade.append(box);shade.onclick=e=>{if(e.target===shade)shade.remove();};document.body.append(shade);return true;
  }
- return {open,start:enqueue,normalizeChapterTitle,retryPausedV2118,diagnosticTextV2123:()=>historyV2123.join('\n'),detailedV2123:()=>detailedV2123,pausedV2118:()=>!!paused,cancel:()=>{for(const entry of waiting){keys.delete(entry.key);if(entry.opts?.historyUrlV2131)window.ComicExternalDirectHistoryV2131?.finished('newtoki',entry.opts.historyUrlV2131,'대기 취소','사용자가 다운로드 대기를 취소했습니다.');}waiting.length=0;if(paused){if(paused.opts?.historyUrlV2131)window.ComicExternalDirectHistoryV2131?.finished('newtoki',paused.opts.historyUrlV2131,'중단','재개 대기 작업을 사용자가 취소했습니다.');keys.delete(paused.key);paused=null;}if(active){active.stop=true;active.controller.abort();}},queued:()=>waiting.length,active:()=>!!active,prefs,downloadForDisplayMergeV1856:async({work,episodes,handle,onProgress})=>{if(active)throw Error('뉴토끼 저장 작업 진행 중');onProgress?.('뉴토끼 이미지 다운로드 시작');return perform({work,episodes:episodes.slice().reverse(),output:'zip',format:'original',quality:90,selection:Promise.resolve({handle}),auto:false,mergeV1856:true});}};
+  function cancelPausedV3220(){if(paused){if(paused.opts?.historyUrlV2131)window.ComicExternalDirectHistoryV2131?.finished('newtoki',paused.opts.historyUrlV2131,'중단','재개 대기 작업을 사용자가 취소했습니다.');keys.delete(paused.key);paused=null;}}
+  function clearQueueV3220(){const had=waiting.length||!!paused;for(const task of waiting){if(task.opts.publicQueueTokenV2150)window.dispatchEvent(new CustomEvent("wv-public-direct-settled-v2150",{detail:{token:task.opts.publicQueueTokenV2150,site:"newtoki",status:"대기 취소"}}));keys.delete(task.key);if(task.opts?.historyUrlV2131)window.ComicExternalDirectHistoryV2131?.finished('newtoki',task.opts.historyUrlV2131,'대기 취소','사용자가 다운로드 대기를 취소했습니다.');if(!task.opts.auto&&task.opts.output!=='folder'&&task.opts.selection)void window.ComicIncompleteDownloadCleanupV1871.discardQueued(task.opts.selection);}waiting.length=0;cancelPausedV3220();if(had)message('대기 항목을 취소했습니다.');}
+  function cancelV3220(){clearQueueV3220();if(active&&!active.stop){active.stop=true;window.WebViewerPublicDownloadV2145?.markStoppingV3220(active.publicQueueTokenV3220);active.controller.abort();message('중단 처리 중…');}}
+  return {open,start:enqueue,normalizeChapterTitle,retryPausedV2118,diagnosticTextV2123:()=>historyV2123.join('\n'),detailedV2123:()=>detailedV2123,pausedV2118:()=>!!paused,cancel:cancelV3220,queued:()=>waiting.length,active:()=>!!active,prefs,downloadForDisplayMergeV1856:async({work,episodes,handle,onProgress})=>{if(active)throw Error('뉴토끼 저장 작업 진행 중');onProgress?.('뉴토끼 이미지 다운로드 시작');return perform({work,episodes:episodes.slice().reverse(),output:'zip',format:'original',quality:90,selection:Promise.resolve({handle}),auto:false,mergeV1856:true});}};
 
  }; // end independent Newtoki engine
  const enginesV2130=[makeWorkerV2130(0)];
@@ -229250,15 +229239,15 @@ window.ComicIliltoonZipV1582=(()=>{'use strict';
   constructor(sink){this.sink=sink;this.entries=[];this.offset=0n;this.fallback=[];this.closed=false;}
   async put(chunk){if(!chunk?.byteLength)return;const buf=chunk instanceof Uint8Array?chunk:new Uint8Array(chunk);if(this.sink)await this.sink.write(buf);else{if(this.offset+BigInt(buf.byteLength)>300n*1024n*1024n)throw Error('브라우저 직접 다운로드는 300MB까지만 지원합니다. Chrome/Edge에서 파일 저장 선택 기능을 사용하세요.');this.fallback.push(buf);}this.offset+=BigInt(buf.byteLength);}
   async file(filename,bytes){const n=enc.encode(filename);const data=bytes instanceof Uint8Array?bytes:new Uint8Array(bytes);if(n.length>65535)throw Error('ZIP 파일 이름이 너무 깁니다.');if(data.length>=0xffffffff)throw Error('개별 이미지가 ZIP 크기 제한을 초과했습니다.');const at=this.offset,crc=crc32(data);const h=new Uint8Array(30+n.length);const v=new DataView(h.buffer);set32(v,0,0x04034b50);set16(v,4,20);set16(v,6,0x0800);set16(v,8,0);set16(v,10,0);set16(v,12,0);set32(v,14,crc);set32(v,18,data.byteLength);set32(v,22,data.byteLength);set16(v,26,n.length);set16(v,28,0);h.set(n,30);await this.put(h);await this.put(data);this.entries.push({name:n,at,crc,size:data.byteLength});}
-  async finish(){const centralOffset=this.offset;for(const it of this.entries){const big=it.at>=0xffffffffn;const extra=big?12:0;const h=new Uint8Array(46+it.name.length+extra);const v=new DataView(h.buffer);set32(v,0,0x02014b50);set16(v,4,0x031e);set16(v,6,big?45:20);set16(v,8,0x0800);set16(v,10,0);set16(v,12,0);set16(v,14,0);set32(v,16,it.crc);set32(v,20,it.size);set32(v,24,it.size);set16(v,28,it.name.length);set16(v,30,extra);set16(v,32,0);set16(v,34,0);set16(v,36,0);set32(v,38,0);set32(v,42,big?0xffffffff:bytes32(it.at));h.set(it.name,46);if(big){set16(v,46+it.name.length,1);set16(v,48+it.name.length,8);set64(v,50+it.name.length,it.at);}await this.put(h);}
+  async finish(check=()=>{}){check();const centralOffset=this.offset;for(const it of this.entries){check();const big=it.at>=0xffffffffn;const extra=big?12:0;const h=new Uint8Array(46+it.name.length+extra);const v=new DataView(h.buffer);set32(v,0,0x02014b50);set16(v,4,0x031e);set16(v,6,big?45:20);set16(v,8,0x0800);set16(v,10,0);set16(v,12,0);set16(v,14,0);set32(v,16,it.crc);set32(v,20,it.size);set32(v,24,it.size);set16(v,28,it.name.length);set16(v,30,extra);set16(v,32,0);set16(v,34,0);set16(v,36,0);set32(v,38,0);set32(v,42,big?0xffffffff:bytes32(it.at));h.set(it.name,46);if(big){set16(v,46+it.name.length,1);set16(v,48+it.name.length,8);set64(v,50+it.name.length,it.at);}await this.put(h);}
    const cdSize=this.offset-centralOffset;const is64=centralOffset>=0xffffffffn||cdSize>=0xffffffffn||this.entries.length>=65535||this.entries.some(x=>x.at>=0xffffffffn);
    if(is64){const z=new Uint8Array(56),v=new DataView(z.buffer);set32(v,0,0x06064b50);set64(v,4,44n);set16(v,12,45);set16(v,14,45);set32(v,16,0);set32(v,20,0);set64(v,24,BigInt(this.entries.length));set64(v,32,BigInt(this.entries.length));set64(v,40,cdSize);set64(v,48,centralOffset);const zAt=this.offset;await this.put(z);const loc=new Uint8Array(20),l=new DataView(loc.buffer);set32(l,0,0x07064b50);set32(l,4,0);set64(l,8,zAt);set32(l,16,1);await this.put(loc);}
-   const e=new Uint8Array(22),v=new DataView(e.buffer);set32(v,0,0x06054b50);set16(v,4,0);set16(v,6,0);set16(v,8,is64?0xffff:this.entries.length);set16(v,10,is64?0xffff:this.entries.length);set32(v,12,is64?0xffffffff:bytes32(cdSize));set32(v,16,is64?0xffffffff:bytes32(centralOffset));set16(v,20,0);await this.put(e);if(this.sink){await this.sink.close();this.closed=true;return null;}this.closed=true;return new Blob(this.fallback,{type:'application/zip'});
+   const e=new Uint8Array(22),v=new DataView(e.buffer);set32(v,0,0x06054b50);set16(v,4,0);set16(v,6,0);set16(v,8,is64?0xffff:this.entries.length);set16(v,10,is64?0xffff:this.entries.length);set32(v,12,is64?0xffffffff:bytes32(cdSize));set32(v,16,is64?0xffffffff:bytes32(centralOffset));set16(v,20,0);await this.put(e);check();if(this.sink){await this.sink.close();this.closed=true;return null;}this.closed=true;return new Blob(this.fallback,{type:'application/zip'});
   }
   async abort(){if(this.sink&&!this.closed){try{await this.sink.abort();}catch(_){}}this.closed=true;this.fallback=[];}
  }
 
- let active=null,panel=null;const waiting=[],queuedKeys=new Set(),PREF='comic_ililtoon_save_config_v1582';
+ let active=null,panel=null,lastStateV3221={active:false,queued:0,stopping:false,status:"idle",text:""};const waiting=[],queuedKeys=new Set(),PREF='comic_ililtoon_save_config_v1582';
  const wait=ms=>new Promise(r=>setTimeout(r,ms));
  const defaults=()=>({format:'original',output:'zip',quality:60,group:''});
  function prefs(){let raw={};try{raw=JSON.parse(localStorage.getItem(PREF)||'{}')||{};}catch(_){}return {...window.ComicQuickSavePrefsV1930.get(),group:String(raw.group||'').slice(0,90)};}
@@ -229289,20 +229278,30 @@ window.ComicIliltoonZipV1582=(()=>{'use strict';
    }finally{if(canvas){canvas.width=0;canvas.height=0;}bitmap.close?.();}
  }
 
- const cancelled=j=>{if(j.cancelled)throw new DOMException('다운로드 중단','AbortError');};
+ const cancelled=j=>{if(j.cancelled||j.controller.signal.aborted)throw new DOMException('다운로드 중단','AbortError');};
+ const waitAbortV3219=(j,ms)=>new Promise((resolve,reject)=>{
+   const signal=j.controller.signal;if(signal.aborted){reject(new DOMException('다운로드 중단','AbortError'));return;}
+   const onAbort=()=>{clearTimeout(timer);reject(new DOMException('다운로드 중단','AbortError'));};
+   const timer=setTimeout(()=>{signal.removeEventListener('abort',onAbort);resolve();},ms);
+   signal.addEventListener('abort',onAbort,{once:true});
+ });
  const ILIL_IMAGE_MAX_CONCURRENT_V2103=4;
- function progress(text){if(!panel){panel=document.createElement('aside');panel.id='ililDownloadStatusV1581';panel.setAttribute('role','status');panel.setAttribute('aria-live','polite');
+ function progress(text,status){if(!panel){panel=document.createElement('aside');panel.id='ililDownloadStatusV1581';panel.setAttribute('role','status');panel.setAttribute('aria-live','polite');
    const heading=document.createElement('div');heading.className='ililDownloadHeadV1581';
    const name=document.createElement('strong');name.textContent='📦 일일툰 ZIP 저장';
    const stop=document.createElement('button');stop.textContent='현재 중단';stop.onclick=()=>cancelCurrent();
+   const all=document.createElement('button');all.textContent='전체 취소';all.className='ililCancelAllV3219';all.onclick=()=>cancel();
     const clear=document.createElement('button');clear.textContent='대기 취소';clear.className='ililQueueClearV1584';clear.onclick=()=>clearQueue();
    const x=document.createElement('button');x.textContent='×';x.title='알림 닫기';x.onclick=()=>{if(!active){panel?.remove();panel=null;}};
-   heading.append(name,stop,clear,x);const queueInfo=document.createElement('div');queueInfo.className='ililQueueListV1584';panel.append(heading,queueInfo,document.createElement('div'));document.body.append(panel);
- }panel.lastElementChild.textContent=text;
+   heading.append(name,stop,clear,all,x);const queueInfo=document.createElement('div');queueInfo.className='ililQueueListV1584';panel.append(heading,queueInfo,document.createElement('div'));document.body.append(panel);
+ }if(active?.cancelled){text='일일툰 다운로드 중단 처리 중…';status='cancelling';}panel.lastElementChild.textContent=text;
   const lines=waiting.slice(0,5).map((t,i)=>(i+1)+'. '+String(t.opts.work?.name||t.opts.work?.id||'작품').slice(0,55));
   const queue=panel.querySelector('.ililQueueListV1584');if(queue)queue.textContent=waiting.length?'대기 '+waiting.length+'건\n'+lines.join('\n'):'';
   const clear=panel.querySelector('.ililQueueClearV1584');if(clear)clear.hidden=!waiting.length;
-  panel.querySelector('.ililDownloadHeadV1581 button')?.toggleAttribute('disabled',!active);
+  panel.querySelector('.ililDownloadHeadV1581 button')?.toggleAttribute('disabled',!active||!!active.cancelled);
+  panel.querySelector('.ililCancelAllV3219')?.toggleAttribute('disabled',!waiting.length&&(!active||!!active.cancelled));
+  lastStateV3221={active:!!active,queued:waiting.length,stopping:!!active?.cancelled,status:status||(active?'running':waiting.length?'queued':'idle'),text};
+  window.dispatchEvent(new CustomEvent('wv-ilil-cancel-state-v3219',{detail:{...lastStateV3221}}));
  }
  const ext=bytes=>window.ComicExternalImageIntegrityV2105.assert(bytes);
  async function remoteImage(j,url){
@@ -229310,12 +229309,12 @@ window.ComicIliltoonZipV1582=(()=>{'use strict';
      cancelled(j);
      let r;
      try{r=await fetch('/__webviewer_local/ililtoon/image?url='+encodeURIComponent(url),{cache:'no-store',signal:j.controller.signal});}
-     catch(e){cancelled(j);if(retry===2)throw e;await wait((retry+1)*800);continue;}
+     catch(e){cancelled(j);if(retry===2)throw e;await waitAbortV3219(j,(retry+1)*800);continue;}
      if(r.headers.get('X-WV-Ililtoon-Image')!=='v1')throw Error('전체/회차 저장은 서버 14.10 이상이 필요합니다. 기존 14.9는 보기는 가능하지만 ZIP 저장 기능이 없습니다.');
      if(!r.ok){
        if(r.status===403||r.status===429){j.accessLimited=r.status;throw Error('사이트 요청 제한 HTTP '+r.status+' · 추가 이미지 요청 중단');}
        if(r.status===404||r.status===410){const err=Error('이미지 다운로드 HTTP '+r.status);err.code='WV_IMAGE_URL_STALE_V2110';throw err;}
-       if(retry<2&&r.status>=500){await wait((retry+1)*1300);continue;}
+       if(retry<2&&r.status>=500){await waitAbortV3219(j,(retry+1)*1300);continue;}
        throw Error('이미지 다운로드 HTTP '+r.status);
      }
      const data=new Uint8Array(await r.arrayBuffer());
@@ -229335,11 +229334,12 @@ window.ComicIliltoonZipV1582=(()=>{'use strict';
    const abort=()=>{if(id)void fetch(api('cancel',{job:id}),{cache:'no-store',keepalive:true}).catch(()=>{});};
    j.controller.signal.addEventListener('abort',abort,{once:true});
    try{
-     const response=await fetch(api('start',{id:String(work.id),chapter:String(ch.id),fresh:'1'}),{cache:'no-store',signal:j.controller.signal});
+     const response=await fetch(api('start',{id:String(work.id),chapter:String(ch.id),fresh:'1'}),{cache:'no-store'});
      if(!response.ok)throw Error('일일툰 안정모드 시작 실패 HTTP '+response.status+' · '+(await response.text()).slice(0,160)+' · 서버 14.196 필요');
      let state=await response.json();
      if(state.strategy!=='ililtoon-single-chrome-v2257'||state.scrollRange!=='15-30s')throw Error('일일툰 안정모드 서버 14.196 이상이 필요합니다.');
      id=String(state.job||'');if(!/^[a-f0-9]{32}$/.test(id))throw Error('일일툰 Chrome 작업번호 오류');
+     cancelled(j);
      const deadline=Date.now()+160000;
      while(['loading','scanning'].includes(state.state)){
        cancelled(j);if(Date.now()>deadline)throw Error('일일툰 Chrome 회차 수신 시간 초과');
@@ -229378,19 +229378,28 @@ window.ComicIliltoonZipV1582=(()=>{'use strict';
       signal.addEventListener('abort',onAbort,{once:true});
    });
  };
- async function getDoc(j,args){cancelled(j);const api=window.ComicIliltoonV1578;if(!api?.fetchDoc)throw Error('일일툰 상세 페이지 연결이 없습니다.');const result=await api.fetchDoc(args);cancelled(j);return result;}
+ async function getDoc(j,args){cancelled(j);const api=window.ComicIliltoonV1578;if(!api?.fetchDoc)throw Error('일일툰 상세 페이지 연결이 없습니다.');const result=await api.fetchDoc(args,j.controller.signal);cancelled(j);return result;}
  async function allEpisodes(j,work){const api=window.ComicIliltoonV1578;const result=[],seen=new Set();
    for(let page=1;page<=100;page++){
      cancelled(j);progress('전체 회차 수집 중 · '+page+'페이지 / '+result.length+'개');
-     const rows=await api.getEpisodePage(work,page);cancelled(j);
+     const rows=await api.getEpisodePage(work,page,j.controller.signal);cancelled(j);
      if(!rows.length)break;
      let count=0;
      for(const ep of rows){if(seen.has(ep.id))continue;seen.add(ep.id);result.push(ep);count++;}
      if(!count||rows.length<30)break;
-     await wait(220);
+     await waitAbortV3219(j,220);
    }
    if(!result.length)throw Error('저장할 회차를 찾지 못했습니다.');
    return result.reverse(); // oldest -> newest, folders sorted by reading order
+ }
+ // v3217: local history only; no changes to download, network or queue behavior.
+ function historyStateV3217(opts,status,error=''){
+   if(!opts?.historyUrlV3217)return;
+   try{const h=window.ComicExternalDirectHistoryV2131,u=opts.historyUrlV3217,t=opts.work?.name;
+     if(status==='대기 중')h?.queuedV3217?.('ililtoon',u,t);
+     else if(status==='진행 중')h?.running?.('ililtoon',u,t);
+     else h?.finished?.('ililtoon',u,status,error,t);
+   }catch(e){console.warn('[일일툰 이전기록]',e);}
  }
  async function perform(opts){
    const work=opts?.work,episode=opts?.episode;
@@ -229399,9 +229408,9 @@ window.ComicIliltoonZipV1582=(()=>{'use strict';
    if(!work?.id||!work?.name)return;
    const output=opts.output,fmt=opts.format,quality=opts.quality;
    const base=filenameBase(opts),file=base+(output==='folder'?'':'.'+output);
-   const j={controller:new AbortController(),cancelled:false};
+   const j={controller:new AbortController(),cancelled:false,opts};
    const resume=window.ComicExternalPageResumeV2106,chapterKeys=[],resumed={cached:0,fetched:0,unrecorded:0};
-   active=j;progress('저장 위치를 선택해 주세요.');let writer=null,folder=null,link=null;const cleanup=window.ComicIncompleteDownloadCleanupV1871.scope();
+   active=j;historyStateV3217(opts,'진행 중');progress('일일툰 저장 준비 중…','running');let writer=null,folder=null,link=null;const cleanup=window.ComicIncompleteDownloadCleanupV1871.scope();
    let imagesDone=0,failedPages=[],chapterKeysV2398=[],failurePolicyV2398=null,userStoppedPartialV2398=false;
    try{
      // Native picker MUST start during the button's own click, before other awaits.
@@ -229540,8 +229549,8 @@ window.ComicIliltoonZipV1582=(()=>{'use strict';
               failedPages.length,reason)){userStoppedPartialV2398=true;break;}
        }
      }
-     if(!imagesDone)throw Error('모든 이미지가 실패했습니다. ZIP을 저장하지 않습니다.');
-     cancelled(j);await resume.assertSessions(chapterKeys);
+     cancelled(j);if(!imagesDone)throw Error('모든 이미지가 실패했습니다. ZIP을 저장하지 않습니다.');
+     cancelled(j);await resume.assertSessions(chapterKeys);cancelled(j);
      const partialV2398=failedPages.length>0||userStoppedPartialV2398;
      if(partialV2398){
        const note='WebViewer 일일툰 불완전 다운로드 (정상 완료 기록 아님)\n'+
@@ -229549,30 +229558,35 @@ window.ComicIliltoonZipV1582=(()=>{'use strict';
        if(writer)await writer.file('_DOWNLOAD_INCOMPLETE.txt',new TextEncoder().encode(note));
        else if(folder){const fh=await folder.getFileHandle('_DOWNLOAD_INCOMPLETE.txt',{create:true});const st=await fh.createWritable();await st.write(note);await st.close();}
      }
-     if(writer){progress('ZIP 중앙목차 작성 중…');const blob=await writer.finish();
+     cancelled(j);if(writer){progress('ZIP 중앙목차 작성 중…');const blob=await writer.finish(()=>cancelled(j));cancelled(j);
        if(blob){link=URL.createObjectURL(blob);const a=document.createElement('a');a.download=base+(partialV2398?'_INCOMPLETE':'')+'.'+output;a.href=link;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(link),60000);}}
-     if(partialV2398){active=null;progress('불완전 파일 저장 · 정상 '+imagesDone+'장 · 누락 '+failedPages.length+'장 · IndexedDB는 재다운로드용으로 보존');return;}
-     j.success=true;void resume.clearChapters(chapterKeys);active=null;progress('완료 · '+chapters.length+'개 회차 · '+imagesDone+'장 · 재사용 '+resumed.cached+'장 · '+(output==='folder'?'이미지 폴더':file)+(fmt==='original'?' · 원본 유지':' · '+fmt.toUpperCase()+' '+quality+'%')+(resumed.unrecorded?' · 일부 이미지 임시저장 실패':''));
+     cancelled(j);if(partialV2398){historyStateV3217(opts,'부분 완료','정상 '+imagesDone+'장 · 누락 '+failedPages.length+'장');active=null;progress('불완전 파일 저장 · 정상 '+imagesDone+'장 · 누락 '+failedPages.length+'장 · IndexedDB는 재다운로드용으로 보존','partial');return;}
+     j.success=true;historyStateV3217(opts,'완료');void resume.clearChapters(chapterKeys);active=null;progress('완료 · '+chapters.length+'개 회차 · '+imagesDone+'장 · 재사용 '+resumed.cached+'장 · '+(output==='folder'?'이미지 폴더':file)+(fmt==='original'?' · 원본 유지':' · '+fmt.toUpperCase()+' '+quality+'%')+(resumed.unrecorded?' · 일부 이미지 임시저장 실패':''),'success');
      void window.ComicUnifiedLibraryV1610?.record({site:'일일툰',id:String(work.id),title:work.name,chapter:episode?.title||(selected?opts.selectionLabel||('선택 '+chapters.length+'회차'):''),fileName:output==='folder'?folder?.name||base:handle?.name||file,output,count:imagesDone,auto:!!opts.auto,work});
      setTimeout(()=>{if(!active&&!waiting.length&&j.success){panel?.remove();panel=null;}},1300);
    }catch(e){
-      const stopped=e?.name==='AbortError'||j.cancelled;
+      let stopped=e?.name==='AbortError'||j.cancelled||j.controller.signal.aborted;
       if(!stopped&&imagesDone>0&&(writer||folder)){
         try{
           const note='WebViewer 일일툰 불완전 다운로드\n정상 이미지 '+imagesDone+'장\n'+
             '실패: '+String(e?.message||e).slice(0,850)+'\n'+failedPages.join('\n')+'\n';
           if(writer){
             await writer.file('_DOWNLOAD_INCOMPLETE.txt',new TextEncoder().encode(note));
-            const blob=await writer.finish();
+            const blob=await writer.finish(()=>cancelled(j));cancelled(j);
             if(blob){const url=URL.createObjectURL(blob),a=document.createElement('a');a.download=base+'_INCOMPLETE.'+output;a.href=url;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
           }else if(folder){const fh=await folder.getFileHandle('_DOWNLOAD_INCOMPLETE.txt',{create:true}),out=await fh.createWritable();await out.write(note);await out.close();}
-          active=null;progress('불완전 파일 저장 · 정상 '+imagesDone+'장 · 누락 이미지 IndexedDB 보존 · '+String(e?.message||e).slice(0,130));return;
+          cancelled(j);historyStateV3217(opts,'부분 완료',String(e?.message||e));active=null;progress('불완전 파일 저장 · 정상 '+imagesDone+'장 · 누락 이미지 IndexedDB 보존 · '+String(e?.message||e).slice(0,130),'partial');return;
         }catch(saveError){console.warn('[일일툰 불완전 ZIP 저장 실패]',saveError);}
       }
-      if(writer&&!writer.closed)await writer.abort();
-      const cleared=await cleanup.discard();active=null;
-      progress((stopped?'일일툰 다운로드 중단'+(cleared.removed?' · 미완성 파일/폴더 삭제 완료':cleared.error?' · 삭제 실패: '+cleared.error:''):'저장 실패: '+String(e?.message||e)+(cleared.removed?' · 미완성 파일 제거':''))+
-         ' · 성공 이미지 임시보관, 같은 회차 재시도 시 재사용'+(resumed.unrecorded?' (저장 실패 일부 제외)':''));
+      let cleanupError='';
+      if(writer&&!writer.closed)try{await writer.abort();}catch(err){cleanupError=String(err?.message||err);}
+      let cleared={};try{cleared=await cleanup.discard()||{};}catch(err){cleanupError=String(err?.message||err);}
+      stopped=stopped||j.cancelled||j.controller.signal.aborted;
+      const cleanupNote=cleared.removed?' · 미완성 파일/폴더 삭제 완료':(cleared.error||cleanupError)?' · 미완성 파일 정리 확인 필요: '+(cleared.error||cleanupError):'';
+      const cachedNote=' · 정상 이미지 임시보관'+(resumed.unrecorded?' (일부 제외)':'');
+      const message=stopped?(j.cancelled?'사용자 요청으로 다운로드 취소 완료':'다운로드 중단 완료')+cleanupNote+cachedNote:String(e?.message||e)+cleanupNote+cachedNote;
+      active=null;historyStateV3217(opts,stopped?'중단':'실패',message);
+      progress(stopped?'일일툰 '+message:'일일툰 저장 실패: '+message,stopped?'cancelled':'failed');
    }
  }
  function currentFormat(){return prefs().output;}
@@ -229598,19 +229612,19 @@ window.ComicIliltoonZipV1582=(()=>{'use strict';
        if(selection)selection=Promise.resolve(selection).then(handle=>({handle}),error=>({error}));
      }catch(error){progress('저장 위치 선택 실패: '+String(error?.message||error));return false;}
    }
-   queuedKeys.add(key);waiting.push({opts:{...entry,auto,selection},key});
+   queuedKeys.add(key);waiting.push({opts:{...entry,auto,selection},key});historyStateV3217(entry,'대기 중');
    if(!active)void next();else progress('일일툰 다운로드 진행 중 · 예약 '+waiting.length+'건');
    return true;
  }
  async function next(){
    if(active||!waiting.length)return;
-   const task=waiting.shift();progress('일일툰 다운로드 시작 · 대기 '+waiting.length+'건');
-    try{await perform(task.opts);}catch(e){console.warn('[Ililtoon save]',e);}
+   const task=waiting.shift();
+    try{await perform(task.opts);}catch(e){const stopped=!!active?.cancelled||e?.name==='AbortError';active=null;const msg=stopped?'일일툰 다운로드 중단 처리 종료 · 파일 상태 확인 필요':'일일툰 저장 실패: '+String(e?.message||e);historyStateV3217(task.opts,stopped?'중단':'실패',msg);progress(msg,stopped?'cancelled':'failed');console.warn('[Ililtoon save]',e);}
    finally{queuedKeys.delete(task.key);if(waiting.length)void next();}
  }
- function cancelCurrent(){if(active){active.cancelled=true;active.controller.abort();}else progress('진행 중인 다운로드가 없습니다.');}
-  function clearQueue(){for(const task of waiting){queuedKeys.delete(task.key);if(!task.opts.auto&&task.opts.output!=='folder'&&task.opts.selection)void window.ComicIncompleteDownloadCleanupV1871.discardQueued(task.opts.selection);}waiting.length=0;progress('현재 다운로드 유지 · 대기 예약 취소');}
-  function cancel(){clearQueue();cancelCurrent();}
+ function cancelCurrent(){if(active){if(!active.cancelled){active.cancelled=true;historyStateV3217(active.opts,'중단 처리 중','사용자가 다운로드 취소를 요청했습니다.');active.controller.abort();progress('일일툰 다운로드 중단 처리 중…','cancelling');}return true;}return false;}
+  function clearQueue(){for(const task of waiting){historyStateV3217(task.opts,'대기 취소','사용자가 대기 예약을 취소했습니다.');queuedKeys.delete(task.key);if(!task.opts.auto&&task.opts.output!=='folder'&&task.opts.selection)void window.ComicIncompleteDownloadCleanupV1871.discardQueued(task.opts.selection);}waiting.length=0;progress(active?'현재 다운로드 유지 · 대기 예약 취소':'일일툰 대기 예약 취소 완료',active?'running':'cancelled');}
+  function cancel(){const count=waiting.length,wasActive=!!active;if(count)clearQueue();if(wasActive)cancelCurrent();else progress(count?'일일툰 대기 예약 '+count+'건 취소 완료':'일일툰 취소할 작업이 없습니다.',count?'cancelled':'idle');return wasActive||count>0;}
  function open(opts){
    if(!opts?.work?.id)return;
    if(window.ComicDownloadModesV1506?.isQuick())return enqueue(opts,prefs());
@@ -229712,7 +229726,7 @@ window.ComicIliltoonZipV1582=(()=>{'use strict';
    finally{displayMergeDownloadingV1847=false;}
  }
 
- return {open,start:enqueue,cancel,cancelCurrent,clearQueue,active:()=>!!active,queued:()=>waiting.length,format:currentFormat,prefs,downloadForDisplayMergeV1847,displayMergeBusyV1847:()=>displayMergeDownloadingV1847};
+ return {open,start:enqueue,cancel,cancelCurrent,clearQueue,active:()=>!!active,queued:()=>waiting.length,stoppingV3219:()=>!!active?.cancelled,stateV3221:()=>({...lastStateV3221,active:!!active,queued:waiting.length,stopping:!!active?.cancelled}),format:currentFormat,prefs,downloadForDisplayMergeV1847,displayMergeBusyV1847:()=>displayMergeDownloadingV1847};
 })();
 window.ComicIliltoonZipV1581=window.ComicIliltoonZipV1582;
 </script>
@@ -230777,18 +230791,20 @@ window.ComicExternalDirectBatchV2129=(()=>{'use strict';
 <script id="comicExternalDirectHistoryV2131">
 window.ComicExternalDirectHistoryV2131=(()=>{'use strict';
  const KEY='wv_direct_url_history_v2131',DRAFT='wv_direct_url_draft_v2131_';
- const siteOK=x=>x==='newtoki'||x==='toonkor'||x==='marumaru';
+ const siteOK=x=>x==='newtoki'||x==='toonkor'||x==='marumaru'||x==='ililtoon';
+ const parserForV3217=site=>site==='ililtoon'?window.ComicIliltoonDirectURLV2258:site==='toonkor'?window.ComicToonkorDirectURLV2122:site==='marumaru'?window.ComicMarumaruDirectURLV2184:window.ComicNewtokiDirectURLV2121;
+ const storedUrlOKV3217=x=>{if(x?.site==='ililtoon'){try{return parserForV3217(x.site)?.parse(x.url)?.url===x.url;}catch(_){return false;}}return /^https:\/\//.test(x.url);};
  const limitText=(s,n)=>String(s??'').slice(0,n);
  let popup=null;
- const cleanStatus=new Set(['입력됨','진행 중','완료','부분 완료','실패','중단','확인 필요','등록 실패','대기 취소']);
- function load(){try{const data=JSON.parse(localStorage.getItem(KEY)||'[]');return Array.isArray(data)?data.filter(x=>siteOK(x?.site)&&typeof x.url==='string'&&/^https:\/\//.test(x.url)&&x.url.length<1800):[];}catch(_){return [];}}
+ const cleanStatus=new Set(['입력됨','대기 중','진행 중','완료','부분 완료','실패','중단','확인 필요','등록 실패','대기 취소','중단 처리 중']);
+ function load(){try{const data=JSON.parse(localStorage.getItem(KEY)||'[]');return Array.isArray(data)?data.filter(x=>siteOK(x?.site)&&typeof x.url==='string'&&x.url.length<1800&&storedUrlOKV3217(x)):[];}catch(_){return [];}}
  function persist(rows){try{localStorage.setItem(KEY,JSON.stringify(rows));return true;}catch(e){console.warn('[직접주소 기록] 브라우저 저장 실패',e);return false;}}
  const recKey=(site,url)=>site+'|'+url;
  const snapshot=()=>load().sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
  function apply(site,url,values={}){
    if(!siteOK(site)||!url||url.length>1800)return null;
    // Parse through the existing allowlist; never retain credentials, query tokens or arbitrary hosts.
-   let parsed;try{parsed=(site==='toonkor'?window.ComicToonkorDirectURLV2122:site==='marumaru'?window.ComicMarumaruDirectURLV2184:window.ComicNewtokiDirectURLV2121).parse(url);}catch(_){if(!values.status)return null;}
+   let parsed;try{parsed=parserForV3217(site).parse(url);}catch(_){if(!values.status)return null;}
    const rows=load(),normalized=parsed?.url||url,key=recKey(site,normalized),at=Date.now();
    if(!parsed&&!rows.some(x=>recKey(x.site,x.url)===key))return null;
    let entry=rows.find(x=>recKey(x.site,x.url)===key);
@@ -230804,6 +230820,7 @@ window.ComicExternalDirectHistoryV2131=(()=>{'use strict';
  }
  const remember=(site,urls)=>{const out=[];for(const url of urls||[]){const row=apply(site,url);if(row)out.push(row);}return out;};
  const started=(site,url,title)=>apply(site,url,{status:'진행 중',title,error:'',increment:true});
+ const queuedV3217=(site,url,title)=>apply(site,url,{status:'대기 중',title,error:'',increment:true});
  const running=(site,url,title)=>apply(site,url,{status:'진행 중',title});
  const finished=(site,url,status,error='',title='')=>apply(site,url,{status,title,error});
  const draftKey=site=>DRAFT+site;
@@ -230813,6 +230830,7 @@ window.ComicExternalDirectHistoryV2131=(()=>{'use strict';
  function clearSite(site){if(!siteOK(site))return;persist(load().filter(x=>x.site!==site));try{localStorage.removeItem(draftKey(site));}catch(_){}render();}
  function retry(site,urls){
   if(!siteOK(site)||!Array.isArray(urls)||!urls.length||urls.length>4)throw Error('재다운로드는 같은 사이트에서 1~4개 URL을 선택하세요.');
+  if(site==='ililtoon')throw Error('일일툰은 주소 기록만 지원합니다.');
   const normalized=window.ComicExternalDirectBatchV2129.parseLines(site,urls);
   remember(site,normalized);
   if(normalized.length>1)return site==='marumaru'?window.WebViewerPublicDownloadV2145?.enqueue?.(normalized.join('\n')):window.ComicExternalDirectBatchV2129.open(site,normalized,null);
@@ -230833,11 +230851,12 @@ window.ComicExternalDirectHistoryV2131=(()=>{'use strict';
   const node=(tag,text,cls)=>{const el=d.createElement(tag);if(text!=null)el.textContent=String(text);if(cls)el.className=cls;return el;};
   const selectedSite=siteOK(popup.__wvDirectSiteV2131)?popup.__wvDirectSiteV2131:'newtoki';
   const publicHistoryV2145=!window.WebViewerLegacyDevSitesV2030?.enabled?.();
+  const readOnlyV3217=selectedSite==='ililtoon';
   const style=d.createElement('style');style.textContent=`*{box-sizing:border-box}body{margin:0;background:#101d2e;color:#e7f0ff;font:13px/1.55 system-ui,'Noto Sans KR',sans-serif}main{max-width:960px;margin:auto;padding:20px}h2{margin:0 0 10px;font-size:19px}button{border:1px solid #6582a5;background:#244767;color:#f2f6ff;border-radius:6px;cursor:pointer;padding:6px 10px}button:hover{background:#35658e}button:disabled{opacity:.4}nav{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 16px}.active{background:#2277a4}section.entry{border:1px solid #3e5a76;background:#1a2d44;margin:10px 0;padding:12px;border-radius:8px;overflow-wrap:anywhere}.row{display:flex;align-items:center;gap:7px;flex-wrap:wrap}.title{font-weight:700;font-size:14px}.url{margin:7px 0;color:#c0ddff;word-break:break-all}.sub{color:#a5bbd1;font-size:11px}.status{font-weight:650;color:#a4dbb6}.error{color:#ffc0b4;font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere}.hint{color:#a9bdd1;margin:8px 0}.draft{padding:10px;border:1px solid #3e5a76;border-radius:6px;background:#15263a;margin:10px 0}.draft pre{white-space:pre-wrap;word-break:break-all;margin:5px 0}`;
   d.head.replaceChildren(style);
   const main=node('main'),h=node('h2','직접주소 다운로드 기록');main.append(h);
   if(!publicHistoryV2145)main.append(node('p','완료·실패·중단된 URL도 보관합니다. 이미지 임시캐시와는 별도이며, 완료 후에도 기록이 지워지지 않습니다. 이전에 진행 중이던 작업은 새로고침/브라우저 종료 후 종료됐을 수 있습니다.','hint'));
-  const nav=node('nav');for(const [site,label] of [['newtoki','뉴토끼'],['toonkor','툰코'],['marumaru','마루마루']]){const b=node('button',label,site===selectedSite?'active':'');b.onclick=()=>{popup.__wvDirectSiteV2131=site;render();};nav.append(b);}main.append(nav);
+  const nav=node('nav');for(const [site,label] of [['newtoki','뉴토끼'],['toonkor','툰코'],['marumaru','마루마루'],['ililtoon','일일툰']]){const b=node('button',label,site===selectedSite?'active':'');b.onclick=()=>{popup.__wvDirectSiteV2131=site;render();};nav.append(b);}main.append(nav);
   const records=snapshot().filter(r=>r.site===selectedSite);
   // v2149: the draft and saved-history row can contain the very same URL.
   // Show only not-yet-recorded input; never remove actual unsent text from storage.
@@ -230847,37 +230866,37 @@ window.ComicExternalDirectHistoryV2131=(()=>{'use strict';
     if(!u)return false;
     // Compare normalized URLs as well as literal input so percent-encoding does not duplicate a history row.
     let canonical=u;
-    try{canonical=(selectedSite==='toonkor'?window.ComicToonkorDirectURLV2122:selectedSite==='marumaru'?window.ComicMarumaruDirectURLV2184:window.ComicNewtokiDirectURLV2121)?.parse?.(u)?.url||u;}catch(_){}
+    try{canonical=parserForV3217(selectedSite)?.parse?.(u)?.url||u;}catch(_){}
     return !savedURLs.has(u)&&!savedURLs.has(canonical);
   });
-  if(!publicHistoryV2145&&unsentDraft.length){
+  if(!publicHistoryV2145&&!readOnlyV3217&&unsentDraft.length){
     const block=node('div',null,'draft');block.append(node('b','다운로드 기록에 없는 입력 (복원 가능)'));block.append(node('pre',unsentDraft.join('\n')));
     const use=node('button','미등록 주소로 다운로드');use.onclick=()=>{try{retry(selectedSite,unsentDraft);popup.focus();popup.opener?.focus?.();}catch(e){alert(String(e.message||e));}};
     block.append(use);main.append(block);
   }
   const toolbar=node('div',null,'row');
   const total=node('span',records.length+'개 주소');toolbar.append(total);
-  const picked=node('span','선택 0/4개');picked.hidden=publicHistoryV2145;toolbar.append(picked);
-  const run4=node('button','선택 주소 동시 재다운로드');run4.disabled=true;run4.hidden=publicHistoryV2145;toolbar.append(run4);
+  const picked=node('span','선택 0/4개');picked.hidden=publicHistoryV2145||readOnlyV3217;toolbar.append(picked);
+  const run4=node('button','선택 주소 동시 재다운로드');run4.disabled=true;run4.hidden=publicHistoryV2145||readOnlyV3217;toolbar.append(run4);
   const clear=node('button','이 사이트 기록 전체 삭제');clear.onclick=()=>{if(popup.confirm('이 사이트의 URL 기록만 모두 지울까요? 저장된 만화 파일이나 IndexedDB 이미지는 건드리지 않습니다.'))clearSite(selectedSite);};toolbar.append(clear);main.append(toolbar);
   const selection=new Set(),checkboxes=[];
   const sync=()=>{picked.textContent='선택 '+selection.size+'/4개';run4.disabled=selection.size<2||selection.size>4;for(const cb of checkboxes)cb.disabled=!cb.checked&&selection.size>=4;};
   run4.onclick=()=>{try{const urls=records.filter(r=>selection.has(r.url)).map(r=>r.url);retry(selectedSite,urls);popup.opener?.focus?.();}catch(e){alert(String(e.message||e));}};
   for(const record of records){
     const section=node('section',null,'entry');const top=node('div',null,'row');const check=node('input');check.type='checkbox';check.setAttribute('aria-label','선택 '+record.url);check.onchange=()=>{check.checked?selection.add(record.url):selection.delete(record.url);sync();};checkboxes.push(check);
-    check.hidden=publicHistoryV2145;top.append(check,node('span',record.mode==='work'?'[전체회차]':'[한 회차]','sub'),node('span',record.title||'제목 미확인','title'),node('span',record.status||'입력됨','status'));section.append(top);
+    check.hidden=publicHistoryV2145||readOnlyV3217;top.append(check,node('span',record.mode==='work'?'[전체회차]':'[한 회차]','sub'),node('span',record.title||'제목 미확인','title'),node('span',record.status||'입력됨','status'));const statusEl=top.lastElementChild;statusEl.style.color=({'실패':'#ffaaa1','등록 실패':'#ffaaa1','부분 완료':'#f6d178','중단':'#b5c3d1','대기 취소':'#b5c3d1','중단 처리 중':'#ffb86b','대기 중':'#a4cfff','진행 중':'#a4cfff'})[record.status]||'#a4dbb6';section.append(top);
     section.append(node('div',record.url,'url'));
     const dt=new Date(Number(record.updatedAt)||Date.now()).toLocaleString('ko-KR');section.append(node('div','최근 기록 '+dt+' · 다운로드 시도 '+(record.attempts||0)+'회','sub'));
-    if(record.error&&!publicHistoryV2145)section.append(node('div',record.error,'error'));
+    if(record.error&&(!publicHistoryV2145||readOnlyV3217))section.append(node('div',record.error,'error'));
     const actions=node('div',null,'row');const again=node('button','다시 다운로드');again.onclick=()=>{try{retry(selectedSite,[record.url]);popup.opener?.focus?.();}catch(e){alert(String(e.message||e));}};
     const copy=node('button','주소 복사');copy.onclick=()=>{const ta=node('textarea');ta.value=record.url;d.body.append(ta);ta.select();try{d.execCommand('copy');copy.textContent='복사됨';}finally{ta.remove();}};
     const del=node('button','기록 삭제');del.onclick=()=>{if(popup.confirm('이 URL 기록을 삭제할까요?'))drop(selectedSite,record.url);};
-    actions.append(again,copy,del);section.append(actions);main.append(section);
+    if(!readOnlyV3217)actions.append(again);actions.append(copy,del);section.append(actions);main.append(section);
   }
   if(!records.length)main.append(node('p','아직 기록된 주소가 없습니다. 직접주소 입력 후 다운로드 버튼을 누르면 여기에 남습니다.','hint'));
   d.body.replaceChildren(main);sync();
  }
- return Object.freeze({remember,started,running,finished,setDraft,getDraft,list:snapshot,drop,clearSite,retry,openWindow});
+ return Object.freeze({remember,started,queuedV3217,running,finished,setDraft,getDraft,list:snapshot,drop,clearSite,retry,openWindow});
 })();
 </script>
 <script id="wvDownloadSpeedV2256">
@@ -230920,11 +230939,11 @@ window.WVDownloadSpeedV2256=(()=>{
 #wvPublicDirectDownloadV2145 .errorV2145{color:#ffbbb2;font-size:10px;line-height:1.45;overflow-wrap:anywhere}
 :is(#toonkorDownloadStatusV1605,#newtokiDownloadStatusV1725)[class~="wvPublicDownloadV2145"],
 [id^="toonkorDownloadStatusV1605-"][class~="wvPublicDownloadV2145"],[id^="newtokiDownloadStatusV1725-"][class~="wvPublicDownloadV2145"]{width:min(420px,calc(100vw - 32px))!important;max-height:112px!important;overflow:hidden!important;padding:9px 11px!important}
-.wvPublicDownloadV2145 .ililDownloadHeadV1581{display:flex!important;align-items:center;gap:6px!important;flex-wrap:nowrap!important;overflow:hidden}
+.wvPublicDownloadV2145 .ililDownloadHeadV1581{display:flex!important;align-items:center;gap:6px!important;flex-wrap:wrap!important;overflow:hidden}
 .wvPublicDownloadV2145 .ililDownloadHeadV1581 strong{flex:1 1 auto!important;min-width:0!important;white-space:nowrap!important;font-size:12px!important}
 .wvPublicDownloadV2145 .ililDownloadHeadV1581 button{display:none!important}
 .wvPublicDownloadV2145 .ililDownloadHeadV1581 button:last-child,
-.wvPublicDownloadV2145 .ililDownloadHeadV1581 .wvDevDownloadStopV2154{display:inline-flex!important}
+.wvPublicDownloadV2145 .ililDownloadHeadV1581 .wvDevDownloadStopV2154,.wvPublicDownloadV2145 .ililDownloadHeadV1581 .wvQueueCancelV3220{display:inline-flex!important}
 .wvPublicDownloadV2145 .ililDownloadHeadV1581 button{white-space:nowrap!important;flex-shrink:0!important;font-size:11px!important}
 #wvDirectURLHistoryV2131 [hidden]{display:none!important}
 .wvPublicDownloadV2145 .newtokiDownloadHeartbeatV2123,.wvPublicDownloadV2145 .newtokiDownloadQueueV2123,.wvPublicDownloadV2145 .newtokiDownloadLogV2123{display:none!important}
@@ -230948,9 +230967,9 @@ window.WVDownloadSpeedV2256=(()=>{
 #wvPublicChapterSelectV2156 button:disabled{opacity:.45;cursor:default}
 /* v2154: the existing developer download dialog is folded to two rows; no downloader logic changes. */
 .wvDevDownloadFoldV2154:not(.wvPublicDownloadV2145):not(.wvDevDownloadExpandedV2154){width:min(450px,calc(100vw - 32px))!important;max-height:96px!important;overflow:hidden!important;padding:10px 12px!important;box-sizing:border-box!important}
-.wvDevDownloadFoldV2154:not(.wvPublicDownloadV2145):not(.wvDevDownloadExpandedV2154)>.ililDownloadHeadV1581{display:flex!important;align-items:center!important;flex-wrap:nowrap!important;gap:5px!important;margin-bottom:4px!important;overflow:hidden!important}
+.wvDevDownloadFoldV2154:not(.wvPublicDownloadV2145):not(.wvDevDownloadExpandedV2154)>.ililDownloadHeadV1581{display:flex!important;align-items:center!important;flex-wrap:wrap!important;gap:5px!important;margin-bottom:4px!important;overflow:hidden!important}
 .wvDevDownloadFoldV2154:not(.wvPublicDownloadV2145):not(.wvDevDownloadExpandedV2154)>.ililDownloadHeadV1581 strong{flex:1 1 auto!important;min-width:0!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
-.wvDevDownloadFoldV2154:not(.wvPublicDownloadV2145):not(.wvDevDownloadExpandedV2154)>.ililDownloadHeadV1581 button:not(.wvDevDownloadToggleV2154):not(.wvDevDownloadStopV2154):not(.wvDevDownloadCloseV2154){display:none!important}
+.wvDevDownloadFoldV2154:not(.wvPublicDownloadV2145):not(.wvDevDownloadExpandedV2154)>.ililDownloadHeadV1581 button:not(.wvDevDownloadToggleV2154):not(.wvDevDownloadStopV2154):not(.wvDevDownloadCloseV2154):not(.wvQueueCancelV3220){display:none!important}
 .wvDevDownloadFoldV2154:not(.wvPublicDownloadV2145):not(.wvDevDownloadExpandedV2154)>.ililDownloadHeadV1581 button{white-space:nowrap!important;flex-shrink:0!important;font-size:11px!important}
 .wvDevDownloadFoldV2154:not(.wvPublicDownloadV2145):not(.wvDevDownloadExpandedV2154)>pre,
 .wvDevDownloadFoldV2154:not(.wvPublicDownloadV2145):not(.wvDevDownloadExpandedV2154)>.newtokiDownloadHeartbeatV2123,
@@ -230993,8 +231012,17 @@ window.ComicIliltoonDirectURLV2258=(()=>{'use strict';
  function download(raw){
    const parsed=parse(raw),saver=window.ComicIliltoonZipV1582;
    if(!saver?.start)throw Error('일일툰 ZIP 저장기가 준비되지 않았습니다.');
-   const result=saver.start({work:{...parsed.work}});
-   if(!result)throw Error('일일툰 ZIP 저장 대기열에 등록하지 못했습니다.');
+   const history=window.ComicExternalDirectHistoryV2131;
+   try{history?.remember?.('ililtoon',[parsed.url]);}catch(_){}
+   let result;
+   try{result=saver.start({work:{...parsed.work},historyUrlV3217:parsed.url});
+     if(!result)throw Error('일일툰 ZIP 저장 대기열에 등록하지 못했습니다.');
+   }catch(error){
+     try{const old=history?.list?.().find(r=>r.site==='ililtoon'&&r.url===parsed.url);
+       if(!['대기 중','진행 중','중단 처리 중'].includes(old?.status))history?.finished?.('ililtoon',parsed.url,'등록 실패',String(error?.message||error));
+     }catch(_){}
+     throw error;
+   }
    return true;
  }
  return Object.freeze({parse,download});
@@ -231004,8 +231032,8 @@ window.ComicIliltoonDirectURLV2258=(()=>{'use strict';
 (()=>{'use strict';
  const ID='wvPublicDirectDownloadV2145',KEY='wv_public_download_draft_v2145',QUEUE_KEY_V2150='wv_public_shared_direct_queue_v2150';
  let node=null, input=null, error=null,quotaNode=null,downloadButton=null,queueNodeV2150=null;
- let syncMarumaruManualReceiveV2210=null;
- let activeV2150=null,folderV2150=null,folderPromiseV2150=null,serialV2150=0;
+ let syncMarumaruManualReceiveV2210=null,ililCancelV3219=null,ililStatusV3221=null;
+ let activeV2150=null,folderV2150=null,folderPromiseV2150=null,serialV2150=0,launchControllerV3220=null,cancelledTokenV3220=null;
  const MAX_QUEUE_V2150=80;
  const pendingV2150=(()=>{try{const data=JSON.parse(localStorage.getItem(QUEUE_KEY_V2150)||'[]');return Array.isArray(data)?data.filter(x=>x&&['toonkor','newtoki','marumaru'].includes(x.site)&&typeof x.url==='string'&&x.url.length<=1700&&typeof x.token==='string').slice(0,MAX_QUEUE_V2150):[];}catch{return [];}})();
  let midnightTimerV2147=null,midnightAtV2147=0;
@@ -231028,8 +231056,13 @@ window.ComicIliltoonDirectURLV2258=(()=>{'use strict';
  function trySite(raw){try{return siteFor(raw);}catch{return null;}}
  // v2150: one FIFO for both sites. Only one underlying saver runs at once.
  // Store pending + active URL records so refresh does not silently lose queued addresses.
- function persistV2150(){try{localStorage.setItem(QUEUE_KEY_V2150,JSON.stringify([...(activeV2150?[activeV2150]:[]),...pendingV2150]));}catch(e){console.warn('[공통 직접주소 대기열 저장]',e);}}
+ function persistV2150(){try{localStorage.setItem(QUEUE_KEY_V2150,JSON.stringify([...(activeV2150&&activeV2150.token!==cancelledTokenV3220?[activeV2150]:[]),...pendingV2150]));}catch(e){console.warn('[공통 직접주소 대기열 저장]',e);}}
  const labelV2150=site=>site==='toonkor'?'툰코':site==='marumaru'?'마루마루':'뉴토끼';
+ const engineV3220=site=>site==='toonkor'?window.ComicToonkorZipV1605:site==='marumaru'?window.ComicMarumaruZipV1688:window.ComicNewtokiZipV1725;
+ function cancelPendingV3220(site){let n=0;for(let i=pendingV2150.length-1;i>=0;i--){const it=pendingV2150[i];if(it.site!==site)continue;pendingV2150.splice(i,1);n++;window.ComicExternalDirectHistoryV2131?.finished(site,it.url,'대기 취소','사용자가 다운로드 대기를 취소했습니다.');}persistV2150();renderQueueV2150();return n;}
+ function markStoppingV3220(token){if(token&&activeV2150?.token===token){cancelledTokenV3220=token;persistV2150();}}
+ function cancelSiteV3220(site){const n=cancelPendingV3220(site),api=engineV3220(site);const matching=activeV2150?.site===site, busy=!!(api?.active?.()||api?.queued?.()||api?.pausedV2118?.());if(matching){cancelledTokenV3220=activeV2150.token;launchControllerV3220?.abort();persistV2150();}if(busy)api.cancel();if(error)error.textContent=labelV2150(site)+(activeV2150?.site===site||api?.active?.()?' 중단 처리 중…':matching||busy||n?' 취소 처리 완료':' 취소할 작업이 없습니다.');}
+
  function renderQueueV2150(){if(!queueNodeV2150)return;
    if(!activeV2150&&!pendingV2150.length){queueNodeV2150.hidden=true;queueNodeV2150.textContent='';return;}
    queueNodeV2150.hidden=false;
@@ -231053,11 +231086,11 @@ window.ComicIliltoonDirectURLV2258=(()=>{'use strict';
    if(!window.ComicDownloadModesV1506?.isAuto?.()&&!folderV2150){renderQueueV2150();return;}
    const quota=window.WebViewerPublicQuotaV2146?.current?.();
    if(pendingV2150[0]?.site!=='marumaru'&&quota&&Number.isFinite(quota.remaining)&&quota.remaining<=0){if(error)error.textContent='오늘의 다운로드 한도에 도달했습니다. 남은 대기열은 보존하며 한국시간 00:00 이후 다시 시작할 수 있습니다.';return;}
-   const item=pendingV2150.shift();activeV2150=item;persistV2150();renderQueueV2150();
+   const item=pendingV2150.shift();activeV2150=item;launchControllerV3220=new AbortController();cancelledTokenV3220=null;persistV2150();renderQueueV2150();
    try{
      const api=item.site==='toonkor'?window.ComicToonkorDirectURLV2122:item.site==='marumaru'?window.ComicMarumaruDirectURLV2184:window.ComicNewtokiDirectURLV2121;
-     const launched=api.download(item.url,{simple:true,publicQueueTokenV2150:item.token,publicFolderHandleV2150:folderV2150,selectedEpisodesV2156:item.selectedEpisodesV2156||null,selectedTitleV2156:item.selectedTitleV2156||''});
-     if(launched&&typeof launched.catch==='function')void launched.catch(e=>{window.ComicExternalDirectHistoryV2131?.finished?.(item.site,item.url,'실패',String(e?.message||e));window.dispatchEvent(new CustomEvent('wv-public-direct-settled-v2150',{detail:{token:item.token,site:item.site,status:'실패'}}));if(error)error.textContent='직접 다운로드 실패 ('+labelV2150(item.site)+'): '+String(e?.message||e);});
+     const launched=api.download(item.url,{simple:true,publicQueueTokenV2150:item.token,publicFolderHandleV2150:folderV2150,selectedEpisodesV2156:item.selectedEpisodesV2156||null,selectedTitleV2156:item.selectedTitleV2156||'',signalV3220:launchControllerV3220.signal});
+     if(launched&&typeof launched.catch==='function')void launched.catch(e=>{const stopped=cancelledTokenV3220===item.token||e?.name==='AbortError';const status=stopped?'중단':'실패';window.ComicExternalDirectHistoryV2131?.finished?.(item.site,item.url,status,String(e?.message||e));window.dispatchEvent(new CustomEvent('wv-public-direct-settled-v2150',{detail:{token:item.token,site:item.site,status}}));if(error)error.textContent=labelV2150(item.site)+(stopped?' 다운로드 중단':' 직접 다운로드 실패: '+String(e?.message||e));});
    }catch(e){
      const reason=String(e?.message||e);
      // A temporarily busy/blocked site leaves the URL at the head of the FIFO.
@@ -231085,7 +231118,7 @@ window.ComicIliltoonDirectURLV2258=(()=>{'use strict';
      if(parsed.some(x=>x.mode!=='work'))throw Error('일일툰 단독 회차 주소는 작품창에서 선택해 주세요.');
      for(const it of parsed){if(!api.download(it.url))throw Error('일일툰 다운로드 대기열에 추가하지 못했습니다.');}
      if(input){input.value='';try{localStorage.removeItem(KEY);}catch(_){}}
-     if(error)error.textContent='일일툰 '+parsed.length+'개 작품 · 기존 일일툰 ZIP 저장 대기열에 전달했습니다.';
+     if(error)error.textContent='';renderIlilStateV3221(window.ComicIliltoonZipV1582?.stateV3221?.());
      return true;
    }
    // Parse the entire batch before mutating state; no silently dropped URLs.
@@ -231213,7 +231246,7 @@ window.ComicIliltoonDirectURLV2258=(()=>{'use strict';
  function run(){try{enqueueV2150(input?.value||'');}catch(e){if(error)error.textContent=String(e?.message||e);}}
  window.addEventListener('wv-public-direct-settled-v2150',e=>{
    if(!activeV2150||activeV2150.token!==e.detail?.token)return;
-   activeV2150=null;persistV2150();renderQueueV2150();
+   const stopped=cancelledTokenV3220===activeV2150.token;const site=activeV2150.site;activeV2150=null;launchControllerV3220=null;cancelledTokenV3220=null;persistV2150();renderQueueV2150();if(stopped&&error)error.textContent=labelV2150(site)+" 다운로드 중단 처리 종료";
    // Dispatch after the underlying saver has settled; never overlap sites.
    queueMicrotask(pumpV2150);
  });
@@ -231245,8 +231278,12 @@ window.ComicIliltoonDirectURLV2258=(()=>{'use strict';
    input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();run();}});
    const actions=E('div');actions.className='actionsV2145';
    const download=E('button','다운로드');downloadButton=download;download.type='button';download.onclick=run;
+   ililCancelV3219=E('button','일일툰 취소');ililCancelV3219.type='button';ililCancelV3219.title='진행 중인 일일툰 작업 및 일일툰 대기 예약 모두 취소';
+   ililCancelV3219.onclick=()=>{const api=window.ComicIliltoonZipV1582;if(api?.cancel){api.cancel();renderIlilStateV3221(api.stateV3221?.());}else if(error){error.textContent='일일툰 취소 기능이 준비되지 않았습니다.';error.style.color='';}};
+   ililCancelV3219.disabled=false;
    const history=E('button','이전기록');history.type='button';history.onclick=()=>window.ComicExternalDirectHistoryV2131?.openWindow(trySite(input.value)||'toonkor');
    error=E('div');error.className='errorV2145';error.hidden=true;
+   ililStatusV3221=E('div');ililStatusV3221.className='errorV2145';ililStatusV3221.hidden=true;ililStatusV3221.setAttribute('role','status');ililStatusV3221.setAttribute('aria-live','polite');
    const oldError=error;const observer=new MutationObserver(()=>{if(!oldError.isConnected){observer.disconnect();return;}oldError.hidden=!oldError.textContent;});observer.observe(error,{childList:true});
    // v2152: Public direct-address merge opens the existing ZIP chooser, not a second download queue.
    const choose=E('button','회차선택');choose.type='button';choose.title='전체회차 목록에서 원하는 회차만 선택해 ZIP으로 다운로드';choose.onclick=()=>void startSelectV2156(choose);
@@ -231257,7 +231294,8 @@ window.ComicIliltoonDirectURLV2258=(()=>{'use strict';
    const receiveV2192=E('button','마루마루 브라우저 수신 저장');receiveV2192.type='button';receiveV2192.classList.add('wvDeveloperOnlyV1745');receiveV2192.title='마루마루 단독 회차에서 사용자가 Chrome으로 열람한 이미지 저장';
    receiveV2192.onclick=()=>{try{if(window.WebViewerLegacyDevSitesV2030?.enabled?.()!==true)throw Error('개발자 모드에서만 사용할 수 있습니다.');const raw=String(input.value||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);if(raw.length!==1)throw Error('마루마루 단독 회차 주소를 하나만 입력하세요.');window.ComicMarumaruManualReceiveV2192.open(raw[0]);}catch(e){if(error)error.textContent=String(e.message||e)}};
    const toggleReceiveV2192=()=>{receiveV2192.hidden=window.WebViewerLegacyDevSitesV2030?.enabled?.()!==true||trySite(input.value)!=='marumaru';};syncMarumaruManualReceiveV2210=toggleReceiveV2192;input.addEventListener('input',toggleReceiveV2192);toggleReceiveV2192();
-   actions.append(download,choose,merge,history,receiveV2192);node.append(title,quotaNode,speedRowV2256,modeGuideV2280,queueNodeV2150,input,actions,error);placeBelowSaveV2157(host);renderQueueV2150();void window.WebViewerPublicQuotaV2146?.query?.().catch(()=>{if(quotaNode)quotaNode.textContent='사용량 조회 실패 · 서버 연결 확인 필요';});return true;
+   const siteCancelButtonsV3220=["marumaru","toonkor","newtoki"].map(site=>{const b=E("button",labelV2150(site)+" 취소");b.type="button";b.title="해당 사이트 현재 작업 및 대기 예약 모두 취소";b.onclick=()=>cancelSiteV3220(site);return b;});
+   actions.append(download,choose,merge,history,...siteCancelButtonsV3220,ililCancelV3219,receiveV2192);node.append(title,quotaNode,speedRowV2256,modeGuideV2280,queueNodeV2150,input,actions,error,ililStatusV3221);placeBelowSaveV2157(host);renderQueueV2150();renderIlilStateV3221(window.ComicIliltoonZipV1582?.stateV3221?.());void window.WebViewerPublicQuotaV2146?.query?.().catch(()=>{if(quotaNode)quotaNode.textContent='사용량 조회 실패 · 서버 연결 확인 필요';});return true;
  }
  function onDeveloperV2145(){if(window.WebViewerLegacyDevSitesV2030?.allowed?.('newtoki')===false&&window.ComicNewtokiV1721?.active?.())window.ComicNewtokiV1721.close?.();}
  function quotaRenderV2146(s){if(!quotaNode||!s||!Number.isFinite(s.used))return;
@@ -231274,12 +231312,23 @@ window.ComicIliltoonDirectURLV2258=(()=>{'use strict';
    }
    if(downloadButton)downloadButton.disabled=false; // Each site's quota is enforced at enqueue/start; Marumaru is separate.
  }
+ function renderIlilStateV3221(d){
+   if(!d)return;
+   if(ililCancelV3219){ililCancelV3219.disabled=false;ililCancelV3219.textContent=d.stopping?'일일툰 중단 중':'일일툰 취소';ililCancelV3219.setAttribute('aria-busy',d.stopping?'true':'false');}
+   if(!ililStatusV3221)return;
+   const status=d.stopping?'cancelling':d.status||'idle';
+   const labels={queued:'대기 중',running:'진행 중',cancelling:'중단 처리 중',cancelled:'중단 완료',success:'완료',partial:'부분 완료',failed:'실패',idle:'안내'};
+   const colors={queued:'#a4cfff',running:'#a4cfff',cancelling:'#ffb86b',cancelled:'#b5c3d1',success:'#a4dbb6',partial:'#f6d178',failed:'#ffbbb2',idle:'#b5c3d1'};
+   ililStatusV3221.textContent=d.text?'일일툰 ['+(labels[status]||'안내')+'] '+String(d.text).replace(/^일일툰\s*/, '')+(d.queued?' · 대기 '+d.queued+'건':''):'';
+   ililStatusV3221.style.color=colors[status]||colors.idle;ililStatusV3221.hidden=!d.text;
+ }
+ window.addEventListener('wv-ilil-cancel-state-v3219',e=>renderIlilStateV3221(e.detail));
  window.addEventListener('wv-public-chapter-quota-v2146',e=>quotaRenderV2146(e.detail));
  window.addEventListener('wv-public-chapter-quota-blocked-v2146',e=>{if(error)error.textContent=e.detail.message;});
  window.addEventListener('wv-legacy-sites-developer-changed-v2030',()=>syncMarumaruManualReceiveV2210?.());
  window.addEventListener('viewer-share-access-changed-v1152',onDeveloperV2145);
  window.addEventListener('storage',e=>{if(e.key==='video_developer_access_v910')onDeveloperV2145();});
- window.WebViewerPublicDownloadV2145=Object.freeze({attach,siteFor,enqueue:enqueueV2150,queue:()=>({active:activeV2150&&{...activeV2150},pending:pendingV2150.map(x=>({...x}))})});
+ window.WebViewerPublicDownloadV2145=Object.freeze({attach,siteFor,enqueue:enqueueV2150,cancelPendingV3220,cancelSiteV3220,markStoppingV3220,queue:()=>({active:activeV2150&&{...activeV2150},pending:pendingV2150.map(x=>({...x}))})});
  window.WVExternalTabLazyV2587.register('direct-address-panel',attach,10);
  let enteredQuotaV2587=false;window.WVExternalTabLazyV2587.onEnter(()=>{if(enteredQuotaV2587&&quotaNode)void window.WebViewerPublicQuotaV2146?.query?.().catch(()=>{});enteredQuotaV2587=true;});
  // External tools are recreated as the user switches list/layout modes.
@@ -231327,8 +231376,9 @@ window.ComicMarumaruDirectURLV2184=(()=>{'use strict';
   else u.searchParams.set('all_chapters','1');
   return u;
  }
- async function page(work,mode,episodeID=''){
+ async function page(work,mode,episodeID='',signal){
   const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),85000);
+  const stop=()=>ctl.abort();if(signal?.aborted)stop();else signal?.addEventListener('abort',stop,{once:true});
   try{
    const r=await fetch(request(work,mode,episodeID),{cache:'no-store',signal:ctl.signal});
    if(!r.ok)throw Error('마루마루 '+mode+' 조회 실패 HTTP '+r.status+' · '+(await r.text()).slice(0,180));
@@ -231337,7 +231387,7 @@ window.ComicMarumaruDirectURLV2184=(()=>{'use strict';
    if(doc.querySelector('meta[name="wv-marumaru-detail-incomplete-v1715"][content="1"]'))
     throw Error('전체 회차 목록이 일부만 확인되었습니다. 저장을 시작하지 않습니다.');
    return doc;
-  }finally{clearTimeout(timer);}
+  }finally{clearTimeout(timer);signal?.removeEventListener("abort",stop);}
  }
  function titleFrom(doc,work){
   let title=doc.querySelector('.vw-work')?.textContent?.trim()||'';
@@ -231347,17 +231397,17 @@ window.ComicMarumaruDirectURLV2184=(()=>{'use strict';
   if(!title)title=doc.querySelector('meta[property="og:title"]')?.content?.replace(/\s*[-|]\s*마루마루.*$/u,'').trim()||'';
   return String(title||work.name).replace(/[\\/:*?"<>|\x00-\x1f]/g,' ').replace(/\s+/g,' ').trim().slice(0,130)||work.name;
  }
- async function metadata(work,episode){
-  const id=episode?.path?.split('/').pop();const doc=await page(work,id?'chapter':'detail',id||'');
+ async function metadata(work,episode,signal){
+  const id=episode?.path?.split('/').pop();const doc=await page(work,id?'chapter':'detail',id||'',signal);
   const name=titleFrom(doc,work);
   if(id){const caption=String(doc.querySelector('.vw-ep strong')?.textContent||'').trim().slice(0,70);
    return {title:name,episode:{...episode,name:caption||episode.name,title:caption||episode.title}};}
   return {title:name};
  }
- async function chapters(work){
+ async function chapters(work,signal){
   // v2217: Preserve the site's display order for the direct-address chooser.
   // Validated responses are shared with the owned-ZIP merge, never refetched on selection.
-  return window.WVMarumaruChapterIndexV2217.load(work,'source');
+  return window.WVMarumaruChapterIndexV2217.load(work,'source',signal);
  }
  async function download(raw,options={}){
   const item=parse(raw),saver=window.ComicMarumaruZipV1688;
@@ -231367,12 +231417,13 @@ window.ComicMarumaruDirectURLV2184=(()=>{'use strict';
   history?.remember?.('marumaru',[item.url]);
   history?.started?.('marumaru',item.url,item.work.name);
   if(item.episode){
-   const meta=await metadata(opts.work,opts.episode);
+   const meta=await metadata(opts.work,opts.episode,options.signalV3220);
    opts.work.name=meta.title;opts.episode=meta.episode;
   }else{
-   const meta=await chapters(opts.work);
+   const meta=await chapters(opts.work,options.signalV3220);
    opts.work.name=meta.title;opts.episodes=meta.episodes;
   }
+  if(options.signalV3220?.aborted)throw new DOMException("중단","AbortError");
   if(options.selectedTitleV2156)opts.work.name=String(options.selectedTitleV2156).slice(0,130);
   if(Array.isArray(options.selectedEpisodesV2156)&&options.selectedEpisodesV2156.length){
    if(item.mode!=='work')throw Error('선택 회차는 작품 URL로만 다운로드할 수 있습니다.');
@@ -248130,7 +248181,7 @@ window.ComicIndividualCataloguePosterHoverV2277=(()=>{'use strict';
   window.ComicSceneArchiveV2486=Object.freeze({count:()=>archiveCountV2486(archiveStorageWorkV3045(active?.scroller)),
     capture:archiveCaptureCurrentV2486,history:archiveHistoryV3126,export:archiveExportButtonV2486,
     deleteTemporary:archiveDeleteCurrentWorkV2492,
-    toggleAuto:archiveToggleAutoV2486,status:()=>({version:3216,size:archiveQualityV2488,format:'webp',encodingQuality:.60,auto:!!archiveAutoV2486?.running,
+    toggleAuto:archiveToggleAutoV2486,status:()=>({version:3223,size:archiveQualityV2488,format:'webp',encodingQuality:.60,auto:!!archiveAutoV2486?.running,
       exporting:archiveExportingV2486,deleting:archiveDeletingV2492,lastCut:archiveAutoV2486?.lastCut||null,
       noProgress:archiveAutoV2486?.noProgress||0,rangeV3045:archiveAutoV2486?.rangeV3045||null,
       endProbe:archiveAutoV2486?.running?archiveEndProbeV2487(archiveAutoV2486):null})});
@@ -252022,7 +252073,7 @@ window.ComicIndividualCataloguePosterHoverV2277=(()=>{'use strict';
   function integratedDecisionV2966(table){
     if(!table)return null;
     const art=integratedArtCountV2966(table),policy=integratedSplitPolicyV2966(art),candidates=integratedRankingV2974(table,art),plan=integratedPlanV2966(policy,candidates),budget=integratedBudgetV2966();
-    const result={version:3216,mode:integratedModeV2966,range:[table.start,table.end],coordinate:'absolute-css-y',
+    const result={version:3223,mode:integratedModeV2966,range:[table.start,table.end],coordinate:'absolute-css-y',
       evidence:{stages:table.stages.size,gaps:evidenceGapsV2965(table).length,rasterGroups:table.rasterCount||0},
       art,policy,curveDecisionV3077:table.stages.get('curveDecisionV3077')||null,diagonalDecisionV3076:table.stages.get('diagonalDecisionV3076')||null,rectangleLedgerV3069:rectangleLedgerSummaryV3069(table),candidates:{count:candidates.items.length,reason:candidates.reason,collected:candidates.collected,duplicates:candidates.duplicates,outside:candidates.outside,limited:candidates.limited,groups:candidates.groups},plan,budget:table.stages.get('boundedExecutionV2973')?.budget||budget,boundedExecutionV2973:table.stages.get('boundedExecutionV2973')||null,
       executors:{horizontal:'ready-pilot',diagonal:'ready-pilot',curve:'ready-ownership-pilot'},ownershipV2972:table.stages.get('boundedExecutionV2973')?.plan||table.stages.get('ownershipExecutionV2972')?.plan||integratedOwnershipPlanV2972(table,art,candidates),ownershipExecutionV2972:table.stages.get('ownershipExecutionV2972')||null,curveExecutionV2971:table.stages.get('curveExecutionV2971')||null,execution:table.stages.get('boundedExecutionV2973')|| (table.stages.get('ownershipExecutionV2972')?.attempted?table.stages.get('ownershipExecutionV2972'):table.stages.get('diagonalExecutionV2970')?.attempted?table.stages.get('diagonalExecutionV2970'):table.stages.get('horizontalExecutionV2969')||table.stages.get('diagonalExecutionV2970')||{attempted:false,accepted:false,reason:'pilot-not-reached'}),diagonalExecutionV2970:table.stages.get('diagonalExecutionV2970')||null,
