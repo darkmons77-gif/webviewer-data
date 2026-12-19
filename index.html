@@ -1,3 +1,4 @@
+<!-- v3505: 영상 탭에서만 영상 DB 자동 설치 시작 · 진행 중 만화 이용 허용 -->
 <!-- v3504: 대형 내장 이미지 5장 GitHub 외부 이미지로 전환 · 소형 이미지 및 아이콘 유지 -->
 <!-- v3503: 크리스마스 테마 초기 기본값 및 크리스마스 업데이트 알림 -->
 <!-- v3502: 스토리 배경에서만 만화 제목 외곽선 적용 -->
@@ -81736,6 +81737,7 @@ async function syncVideoGithubDbV782({ force = false, manual = false, target = '
       if (!existing) {
         window.openViewerOperationProgressV740?.({
           key: progressKeyV877,
+          nonBlockingVideoV3505: !manual,
           title: progressTitleV877,
           detail,
           percent,
@@ -152736,6 +152738,7 @@ function setContentMode(mode,fromTabV3459=false) {
       videoRenderRecordV1322('same-video-tab', true);
       // 음악·게임 영역은 위에서 해제했으므로 기존 영상 목록을 재사용한다.
       updateContentModeUI();
+      try{window.WebViewerRunVideoSetupAssistantV1991?.();}catch(_){}
       return;
     }
   }
@@ -152810,9 +152813,9 @@ function setContentMode(mode,fromTabV3459=false) {
   }
   // The first Video-tab display is now complete; imported-db status belongs
   // to this screen and is not allowed to block comic startup.
-  if(nextContentMode==='video' && previousContentMode!=='video'){
-    scheduleVideoImportStatusV1989('video-tab-enter');
-    // Run the original v741 guided setup only after the Video view is active.
+  if(nextContentMode==='video'){
+    if(previousContentMode!=='video')scheduleVideoImportStatusV1989('video-tab-enter');
+    // Run auto DB setup only after the Video view is active; repeated entry can retry safely.
     try{window.WebViewerRunVideoSetupAssistantV1991?.();}catch(_){}
   }
 }
@@ -179370,7 +179373,7 @@ function installVideoWorldCupUi() {
   const resetNativeOpenV3237=(...args)=>IDBFactory.prototype.open.call(indexedDB,...args);
   let resetReportV3237=null, resetStartedV3237=0, resetRunningV3237=false;
   const RESET_DELETE_SOFT_MS_V3240=15000, RESET_DELETE_TOTAL_MS_V3240=180000, RESET_VERIFY_MS_V3240=5000;
-  const resetBuildV3240=()=>Number(window.viewerCurrentHtmlBuildV789)||3504;
+  const resetBuildV3240=()=>Number(window.viewerCurrentHtmlBuildV789)||3505;
   function resetLogV3237(stage, data={}){
     if(!resetReportV3237)return;
     const {ms:operationMs,...rest}=data;
@@ -187827,6 +187830,16 @@ GitHub 온라인에서도 연결한 PC 이미지를 우선 사용합니다. 나�
 </script>
 
 
+<style id="wvVideoSetupProgressV3505">
+[data-wv-auto-video-progress-v3505]{
+  inset:auto 16px 16px auto!important;max-width:calc(100vw - 32px);
+  background:transparent!important;backdrop-filter:none!important;
+  pointer-events:none!important;
+}
+[data-wv-auto-video-progress-v3505] > div{width:min(420px,calc(100vw - 76px))!important;box-shadow:0 8px 24px #0006!important}
+body:not(:has(#wtContentVideo.active)) [data-wv-auto-video-progress-v3505],
+body:has(#wtBox:is(.music-tab-active-v968,.viewer-game-active-v1057)) [data-wv-auto-video-progress-v3505]{display:none!important}
+</style>
 <script id="videoSetupAssistantV741Script">
 (() => {
   'use strict';
@@ -187880,8 +187893,8 @@ GitHub 온라인에서도 연결한 PC 이미지를 우선 사용합니다. 나�
     slots.counters.title=slots.counters.textContent;
   };
 
-  window.openViewerOperationProgressV740 = ({key='main',title='진행 중',detail='',percent=0,countText=''}={}) => {
-    const layer=ensureProgressLayer(key); progressState.set(key,layer); const p=Math.max(0,Math.min(100,Number(percent)||0));
+  window.openViewerOperationProgressV740 = ({key='main',title='진행 중',detail='',percent=0,countText='',nonBlockingVideoV3505=false}={}) => {
+    const layer=ensureProgressLayer(key); layer.toggleAttribute('data-wv-auto-video-progress-v3505',nonBlockingVideoV3505); progressState.set(key,layer); const p=Math.max(0,Math.min(100,Number(percent)||0));
     const titleEl=layer.querySelector('[data-role="title"]'), detailEl=layer.querySelector('[data-role="detail"]'), fill=layer.querySelector('[data-role="fill"]'), pct=layer.querySelector('[data-role="pct"]'), count=layer.querySelector('[data-role="count"]');
     if(titleEl)titleEl.textContent=title; renderProgressDetailV3245(key,detailEl,detail); if(fill)fill.style.width=`${p}%`; if(pct)pct.textContent=`${Math.round(p)}%`; if(count)count.textContent=countText; layer.style.display='flex'; return layer;
   };
@@ -187912,12 +187925,14 @@ GitHub 온라인에서도 연결한 PC 이미지를 우선 사용합니다. 나�
   // v1992: contentMode is private to videoViewScript. Do not access it directly here.
   // Prefer its current in-memory value; the tab's active state is only a fallback.
   const currentVideoSetupModeV1992 = () => {
+    if(window.viewerMusicTabIsActiveV968?.()===true||window.viewerGameTabV1057?.isActive?.()===true)return 'other';
     try {
       const mode = window.WebViewerGetContentModeV1992?.();
       if (mode === 'video' || mode === 'comic') return mode;
     } catch (_) {}
     return document.getElementById('wtContentVideo')?.classList.contains('active') ? 'video' : 'comic';
   };
+  const isVideoSetupActiveV3505=()=>currentVideoSetupModeV1992()==='video';
   window.WebViewerVideoSetupGuideOnDemandV1991=()=>({
     ...videoSetupGuideOnDemandV1991,
     pending:!!videoSetupGuideTimerV1991,currentMode:currentVideoSetupModeV1992()
@@ -188131,7 +188146,7 @@ GitHub 온라인에서도 연결한 PC 이미지를 우선 사용합니다. 나�
   let setupRunningV3236=false, setupQueuedV3236=false, setupFolderV3236=false, setupTimerV3236=0;
   let dbCheckedV3236=false;
   const setupProgressKeyV3236='video-auto-setup-v3236';
-  const setupProgressV3236=(label,percent)=>window.openViewerOperationProgressV740?.({key:setupProgressKeyV3236,title:'웹뷰어 자동 설정 중',detail:label,percent,countText:'자동 처리 중'});
+  const setupProgressV3236=(label,percent)=>window.openViewerOperationProgressV740?.({key:setupProgressKeyV3236,nonBlockingVideoV3505:true,title:'웹뷰어 자동 설정 중',detail:label,percent,countText:'자동 처리 중'});
   const closeSetupProgressV3236=()=>window.closeViewerOperationProgressV740?.(setupProgressKeyV3236);
   const runInfoV3236=async(label,stateKey,fn)=>{
     let shownV3275=false,timer=0;
@@ -188160,17 +188175,24 @@ GitHub 온라인에서도 연결한 PC 이미지를 우선 사용합니다. 나�
     if(reason==='resume'&&!setupQueuedV3236)return;
     setupQueuedV3236=true;
     setupFolderV3236 ||= folder;
-    if(setupRunningV3236||setupTimerV3236||promptOpen||activeFlow)return;
+    // Retain pending folder/import requests, but never launch automatic video work outside its tab.
+    if(!isVideoSetupActiveV3505()||setupRunningV3236||setupTimerV3236||promptOpen||activeFlow)return;
     setupTimerV3236=setTimeout(()=>{setupTimerV3236=0;void runSetupV3236();},250);
   }
   async function runSetupV3236(){
-    if(resetBlocksSetupV3237()||setupRunningV3236||promptOpen||activeFlow||!setupQueuedV3236)return;
+    if(resetBlocksSetupV3237()||!isVideoSetupActiveV3505()||setupRunningV3236||promptOpen||activeFlow||!setupQueuedV3236)return;
     if(window.__videoFolderRemoveRunningV3249){queueSetupV3236('folder-unlink-wait');return;}
     setupRunningV3236=true;setupQueuedV3236=false;
     const folder=setupFolderV3236;setupFolderV3236=false;
     const flow=setFlow(makeFlow('auto'));
     flow.offerMetadataV3236=folder||flow.forceReprocess;
     flow.waiting='auto-v3236';
+    // Re-check after asynchronous reads: a quick tab change must not start a download.
+    const deferBeforeDbV3505=()=>{
+      if(isVideoSetupActiveV3505())return false;
+      setupQueuedV3236=true;setupFolderV3236 ||= folder;
+      activeFlow=null;return true;
+    };
     let stage='데이터베이스 확인';
     try{
       const bridge=window.__videoAvdbsMatchBridgeV733;
@@ -188179,9 +188201,11 @@ GitHub 온라인에서도 연결한 PC 이미지를 우선 사용합니다. 나�
       await window.VideoPersonalBridgeV2497?.preloadVideoListFromIndexedDb?.();
       if(window.getVideoListSnapshot?.()?.length)await window.VideoPersonalBridgeV2497?.preloadVideoRuntimeDataFromIndexedDb?.();
       let status=await getStatus();checkSetupResetV3237();
+      if(deferBeforeDbV3505())return;
       if(!dbCheckedV3236||!status.actorCount||!status.workCount){
         // Check GitHub-managed DB versions once per session. Never replace user-imported JSON DBs.
         const source=await bridge.getVideoSetupDbSourcesV3236();checkSetupResetV3237();
+        if(deferBeforeDbV3505())return;
         const needActor=!status.actorCount||(!dbCheckedV3236&&source.actorGithub);
         const needWork=!status.workCount||(!dbCheckedV3236&&source.workGithub);
         if(needActor||needWork){
@@ -188217,6 +188241,9 @@ GitHub 온라인에서도 연결한 PC 이미지를 우선 사용합니다. 나�
       }
       closeSetupProgressV3236();
       if(setupQueuedV3236){if(setupFolderV3236)markNewVideoPending();activeFlow=null;return;}
+      if(flow.offerMetadataV3236&&!isVideoSetupActiveV3505()){
+        setupQueuedV3236=true;setupFolderV3236=true;activeFlow=null;return;
+      }
       clearNewVideoPending();flow.waiting='';
       if(flow.offerMetadataV3236)await showFinalMessage(flow);else activeFlow=null;
     }catch(err){
@@ -188364,12 +188391,19 @@ GitHub 온라인에서도 연결한 PC 이미지를 우선 사용합니다. 나�
   document.addEventListener('videoBulkAvdbsInfoFinishedV741',()=>markDone('avdbsInput'));
   const startAuto=(reason='startup')=>{
     if(resetBlocksSetupV3237())return;
-    if(videoSetupGuideOnDemandV1991.completed&&reason!=='video-tab-entry')return;
-    if(videoSetupGuideTimerV1991)return;
+    if(!isVideoSetupActiveV3505()){
+      if(reason==='startup')videoSetupGuideOnDemandV1991.comicBootDeferred=true;
+      return;
+    }
+    if(setupRunningV3236||videoSetupGuideTimerV1991)return;
+    if(dbCheckedV3236&&!setupQueuedV3236&&!hasNewVideoPending())return;
     videoSetupGuideOnDemandV1991.attempts++;videoSetupGuideOnDemandV1991.lastReason=reason;
     videoSetupGuideTimerV1991=setTimeout(()=>{
       videoSetupGuideTimerV1991=0;
-      if(videoSetupGuideOnDemandV1991.completed&&dbCheckedV3236&&!hasNewVideoPending())return;
+      if(!isVideoSetupActiveV3505()){
+        videoSetupGuideOnDemandV1991.cancelledByModeChange++;return;
+      }
+      if(dbCheckedV3236&&!setupQueuedV3236&&!hasNewVideoPending())return;
       videoSetupGuideOnDemandV1991.completed=true;videoSetupGuideOnDemandV1991.reads++;
       queueSetupV3236(reason,hasNewVideoPending());
     },START_DELAY);
@@ -188387,7 +188421,7 @@ GitHub 온라인에서도 연결한 PC 이미지를 우선 사용합니다. 나�
 (function viewerLatestVersionV788(){
   'use strict';
 
-  const VIEWER_BUILD_V789 = 3504;
+  const VIEWER_BUILD_V789 = 3505;
   // Expose the actual HTML build to the separate localhost update checker.
   window.viewerCurrentHtmlBuildV789 = VIEWER_BUILD_V789;
 
@@ -282449,7 +282483,7 @@ function init(){
        const pressed=id==='ratingToggleWt'?!document.body.classList.contains('hide-ratings'):(source.getAttribute('aria-pressed')==='true'||source.getAttribute('aria-expanded')==='true'||source.getAttribute('aria-selected')==='true'||['active','on','selected','is-active','is-on'].some(c=>source.classList.contains(c)));
        const news=id==='viewerLatestVersionBtnWt'?messages:[];
        return {b,id,hidden,disabled,pressed,news:news.length>0,title:news.length?news.join(' / ')+' · 클릭하여 업데이트 확인':source.title||label,status:source.dataset.permissionState||source.dataset.imageFolderState||'',text:(id==='httpsBypassControlV1943'||id==='videoImageFolderConnectV953'||id==='viewerLatestVersionBtnWt'&&disabled)?source.textContent.trim():label};});
-     return {items,versionText:(build?.textContent||'버전 4.1(빌드'+(window.viewerCurrentHtmlBuildV789||3504)+')').replace(/\s*모드\s*:\s*$/,'').trim(),versionTitle:build?.title||''};
+     return {items,versionText:(build?.textContent||'버전 4.1(빌드'+(window.viewerCurrentHtmlBuildV789||3505)+')').replace(/\s*모드\s*:\s*$/,'').trim(),versionTitle:build?.title||''};
    });
    gearPhaseV3396('writeMenu',()=>{putPropV3396(version,'textContent',snapshot.versionText);putPropV3396(version,'title',snapshot.versionTitle);syncChoices();
      for(const v of snapshot.items){const {b}=v;putPropV3396(b,'hidden',v.hidden);if(v.hidden)continue;putPropV3396(b,'disabled',v.disabled);putPropV3396(b,'title',v.title);toggleV3396(b,'active',v.pressed);if(v.id==='ratingToggleWt')putAttrV3396(b,'aria-pressed',String(v.pressed));toggleV3396(b,'wvCommonNewV3279',v.news);putAttrV3396(b,'data-status',v.status);putPropV3396(b,'textContent',v.text);}
