@@ -1,3 +1,5 @@
+<!-- v3522: 내 보유 ZIP 병합 회차별 Hitomi ID Manifest 보존 및 재등록 복원 -->
+<!-- v3521: 내 보유 만화 병합 후 연속 시리즈 파일명 변경 제안 · 기존 실제 파일명 변경 엔진 재사용 -->
 <!-- v3505: 영상 탭에서만 영상 DB 자동 설치 시작 · 진행 중 만화 이용 허용 -->
 <!-- v3504: 대형 내장 이미지 5장 GitHub 외부 이미지로 전환 · 소형 이미지 및 아이콘 유지 -->
 <!-- v3503: 크리스마스 테마 초기 기본값 및 크리스마스 업데이트 알림 -->
@@ -29124,7 +29126,9 @@ html body:not(.comicOwnedTranslateEnabledV1838):not(.hide-dels) #wtList .wtThumb
   function open(title,message,{kind='info',accept='확인',cancel='취소',onAccept=null}={}){
     return new Promise((resolve,reject)=>{
       if(active?.cancel)active.cancel();
-      const layer=document.createElement('div');layer.className='wvInternalShadeV1834';
+      const ownedProgress=!!document.querySelector('#wvOwnedMergeDialogV3518[open]');
+      const layer=document.createElement(ownedProgress?'dialog':'div');layer.className='wvInternalShadeV1834';
+      if(ownedProgress)layer.style.cssText='margin:0;border:0;width:100%;height:100%;max-width:none;max-height:none;';
       const panel=document.createElement('section');panel.className='wvInternalPanelV1834';
       panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label',String(title||'안내'));
       const head=document.createElement('div');head.className='wvInternalHeaderV1834';
@@ -29150,13 +29154,14 @@ html body:not(.comicOwnedTranslateEnabledV1838):not(.hide-dels) #wtList .wtThumb
       layer.addEventListener('click',e=>{if(e.target===layer&&kind==='confirm')end(false);});
       document.addEventListener('keydown',onKey,true);document.body.append(layer);
       active={node:layer,cancel:()=>end(false)};
+      if(ownedProgress){layer.addEventListener('cancel',e=>{e.preventDefault();end(false);});layer.showModal();}
       (kind==='confirm'?foot.querySelector('button:not(.wvPrimaryV1834)'):ok)?.focus({preventScroll:true});
     });
   }
   window.WVInternalDialogV1834={
     info:(title,message)=>open(title,message),
     error:(title,message)=>open(title,message,{kind:'error'}),
-    confirm:(title,message,onAccept=null)=>open(title,message,{kind:'confirm',accept:'진행',cancel:'취소',onAccept})
+    confirm:(title,message,onAccept=null,labels={})=>open(title,message,{kind:'confirm',accept:labels.accept||'진행',cancel:labels.cancel||'취소',onAccept})
   };
 })();
 </script>
@@ -29874,6 +29879,43 @@ html[data-wv-christmas-v3462] body #wtLayer #wtPanel #wvModernHeaderV3320#wvMode
 html[data-wv-christmas-v3462] body #wtLayer #wtPanel #wvModernHeaderV3320#wvModernHeaderV3320#wvModernHeaderV3320#wvModernHeaderV3320#wvModernHeaderV3320.wvChristmasLogoReadyV3462 #wvHeaderMusicPrevV3374{left:87.1%!important;top:48%!important;width:2.7%!important;height:29%!important;}
 html[data-wv-christmas-v3462] body #wtLayer #wtPanel #wvModernHeaderV3320#wvModernHeaderV3320#wvModernHeaderV3320#wvModernHeaderV3320#wvModernHeaderV3320.wvChristmasLogoReadyV3462 #wvHeaderMusicPlayV3374{left:89.8%!important;top:48%!important;width:2.3%!important;height:29%!important;}
 html[data-wv-christmas-v3462] body #wtLayer #wtPanel #wvModernHeaderV3320#wvModernHeaderV3320#wvModernHeaderV3320#wvModernHeaderV3320#wvModernHeaderV3320.wvChristmasLogoReadyV3462 #wvHeaderMusicNextV3374{left:92.1%!important;top:48%!important;width:2.7%!important;height:29%!important;}
+</style>
+
+<style id="wvHitomiIconOutlineV3520">
+html[data-wv-christmas-v3462] #wtBox#wtBox #wtList .hitomiRemoteCardV1507 :is(.hitomiCaptionActionV1519,.hitomiFavoriteHeartV1505){text-shadow:none!important;box-shadow:none!important;border-color:transparent!important;}
+html[data-wv-christmas-v3462] #wtBox#wtBox #wtList .hitomiRemoteCardV1507 :is(.hitomiCaptionActionV1519,.hitomiFavoriteHeartV1505) svg{filter:none!important;}
+</style>
+<style id="wtMoveOnlyStyleV3531">
+#wtDisplayEditPanel.wtMoveOnlyV3531 > :not(#wtZipMoveV1811):not(#wtDisplayEditActions){display:none!important}
+#wtDisplayEditPanel.wtMoveOnlyV3531 #wtDisplayEditActions > :not(#wtDisplayEditCancel){display:none!important}
+#wtDisplayEditPanel.wtMoveOnlyV3531{height:auto!important;min-height:0!important;max-height:calc(var(--wd-h,100dvh) - 24px)!important}
+#wtDisplayEditPanel.wtMoveOnlyV3531 #wtZipMoveV1811{flex:0 0 auto!important}
+</style>
+<style id="wtRenameOnlyStyleV3533">
+#wtDisplayEditPanel.wtRenameOnlyV3533 > :not(.wtDisplayEditHeadV1804):not(#wtDisplayEditInput):not(#wtDisplayEditActions){display:none!important}
+#wtDisplayEditPanel.wtRenameOnlyV3533 #wtDisplayEditActions > :not(#wtDisplayEditCancel):not(#wtDisplayEditOk){display:none!important}
+#wtDisplayEditPanel.wtRenameOnlyV3533{height:auto!important;min-height:0!important;max-height:calc(var(--wd-h,100dvh) - 24px)!important}
+#wtDisplayEditPanel.wtRenameOnlyV3533 #wtDisplayEditInput{min-height:100px!important;flex:0 0 auto!important}
+</style>
+<style id="wtTagOnlyStyleV3534">
+#wtDisplayEditPanel.wtTagOnlyV3534 > :not(.wtDisplayEditHeadV1804):not(#wtDisplayEditInput):not(#wtDisplayTagHelpV3534):not(#wtDisplayTagBox):not(#wtHitomiOwnedTagsV2197):not(#wtDisplayEditActions){display:none!important}
+#wtDisplayEditPanel.wtTagOnlyV3534 :is(#wtDisplayRealRenameV1804,#wtDisplayRealRenameStatusV1804){display:none!important}
+#wtDisplayEditPanel.wtTagOnlyV3534{height:auto!important;min-height:0!important;max-height:calc(var(--wd-h,100dvh) - 24px)!important;width:min(760px,calc(var(--wd-w,100vw) - 24px));}
+#wtDisplayEditPanel.wtTagOnlyV3534 #wtDisplayEditInput{min-height:100px!important;flex:0 0 auto!important}
+#wtDisplayEditPanel.wtTagOnlyV3534 #wtHitomiOwnedTagsV2197{flex:0 0 auto!important}
+</style>
+<style id="wvLocalRequiredStyleV3536">
+html #wtDisplayEditPanel :is(#wtHitomiOwnedTagsFetchV2197,#wtDisplaySearchHitomiV1932,#wtDisplaySearchGeneralV1932,#wtHitomiSeriesSearchV1797,#wtIlilMergeSearchV1847,#wtHitomiSeriesReopenSearchV1816){color:#c4a5ff!important;border:1px solid #a78bfa!important;text-shadow:none!important;}
+html[data-wv-base-theme-v3290="white"] #wtDisplayEditPanel :is(#wtHitomiOwnedTagsFetchV2197,#wtDisplaySearchHitomiV1932,#wtDisplaySearchGeneralV1932,#wtHitomiSeriesSearchV1797,#wtIlilMergeSearchV1847,#wtHitomiSeriesReopenSearchV1816),html[data-wv-christmas-v3462] #wtDisplayEditPanel :is(#wtHitomiOwnedTagsFetchV2197,#wtDisplaySearchHitomiV1932,#wtDisplaySearchGeneralV1932,#wtHitomiSeriesSearchV1797,#wtIlilMergeSearchV1847,#wtHitomiSeriesReopenSearchV1816){color:#6d28d9!important;border-color:#7c3aed!important;}
+</style>
+<style id="wvExternalSearchOnlyStyleV3537">
+#wtDisplayEditPanel.wtExternalSearchOnlyV3537 > :not(.wtDisplayEditHeadV1804):not(#wtDisplaySearchTabsV1932):not(#wtHitomiSeriesV1796):not(#wtIlilDisplayMergeV1847):not(#wtDisplayEditActions){display:none!important}
+#wtDisplayEditPanel.wtExternalSearchOnlyV3537 :is(#wtDisplayRealRenameV1804,#wtDisplayRealRenameStatusV1804,#wtIlilMergeFixFoldersV1851){display:none!important}
+#wtDisplayEditPanel.wtExternalSearchOnlyV3537 #wtDisplayEditActions > :not(#wtDisplayEditCancel){display:none!important}
+/* v3541: Keep existing representative/extra series ID management visible in the external search popup; it remains hidden on the general-search tab. */
+#wtDisplayEditPanel.wtExternalSearchOnlyV3537:not(.wtHitomiSearchExpandedV1799):not(.wtDisplayGeneralHasResultsV1939){height:auto!important;min-height:0!important}
+#wvComicCardMenuV3343 button[data-wv-local-required-v3537],#comicOwnedCreatorMenuV1793 button[data-wv-local-required-v3537]{color:#c4a5ff!important;font-weight:600}
+html[data-wv-base-theme-v3290="white"] #wvComicCardMenuV3343 button[data-wv-local-required-v3537]{color:#6d28d9!important}
 </style>
 </head>
 <body>
@@ -30742,7 +30784,7 @@ html[data-wv-base-theme-v3290="white"] #wvActualRootDialogV3446{background:#fff;
       
       <button class="zoomBtn comicQuickIconV2040" id="comicGridMenuToggleV2065" type="button" aria-label="만화 그리드 열 수 및 비율" title="그리드 설정" aria-haspopup="dialog" aria-controls="comicGridMenuV2065" aria-expanded="false"><svg aria-hidden="true" viewBox="0 0 24 24" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2.2" fill="#1d2330"/><circle cx="16" cy="12" r="2.2" fill="#1d2330"/><circle cx="11" cy="18" r="2.2" fill="#1d2330"/></svg></button>
       
-      <button class="zoomBtn comicQuickIconV2040" id="comicScanMenuToggleV2067" type="button" aria-label="만화 스캔·묶음·회차" title="스캔 / 묶음 / 회차" aria-haspopup="menu" aria-controls="comicScanMenuV2067" aria-expanded="false"><svg aria-hidden="true" viewBox="0 0 24 24" focusable="false" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/><path d="M3 12h18"/></svg></button>
+      <button class="zoomBtn comicQuickIconV2040" id="comicScanMenuToggleV2067" type="button" aria-label="만화 스캔·묶음·회차·중복탐색" title="스캔 / 묶음 / 회차 / 중복탐색" aria-haspopup="menu" aria-controls="comicScanMenuV2067" aria-expanded="false"><svg aria-hidden="true" viewBox="0 0 24 24" focusable="false" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/><path d="M3 12h18"/></svg></button>
       
       <button class="zoomBtn comicQuickIconV2040" id="comicDeleteModeToggleV2066" type="button" aria-label="삭제 버튼 표시" title="작품 삭제 버튼 표시/숨기기" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24" focusable="false" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M5.5 6l.8 14a1.4 1.4 0 0 0 1.4 1.3h8.6a1.4 1.4 0 0 0 1.4-1.3l.8-14"/><path d="M10 10v7M14 10v7"/></svg></button>
       
@@ -31351,7 +31393,7 @@ html[data-wv-base-theme-v3290="white"] #wvActualRootDialogV3446{background:#fff;
     <div id="comicLiteDetailsV1300" hidden aria-label="저사양 작품 기능"></div>
     <textarea id="wtDisplayEditInput"></textarea>
 
-    <div style="margin-top:8px; opacity:.85;">
+    <div id="wtDisplayTagHelpV3534" style="margin-top:8px; opacity:.85;">
       태그 클릭: display 앞부분에 [태그] 추가/삭제 · 태그 추가 방법: 그룹·작가 이름 뒤에 [태그]를 넣으면 됩니다.
     </div>
 
@@ -31361,7 +31403,7 @@ html[data-wv-base-theme-v3290="white"] #wvActualRootDialogV3446{background:#fff;
     <section id="wtHitomiOwnedTagsV2197" hidden aria-label="히토미 통합 태그">
       <div class="wtOwnedHitomiTagsHeadV2197">
         <div><strong>히토미 통합 태그</strong><div id="wtHitomiOwnedTagsSummaryV2197" class="wtOwnedHitomiTagsSummaryV2197"></div></div>
-        <button id="wtHitomiOwnedTagsFetchV2197" type="button" class="zoomBtn">공식 정보 가져오기 / 새로고침</button>
+        <button id="wtHitomiOwnedTagsFetchV2197" title="로컬호스트 서버 연결이 필요한 기능입니다." type="button" class="zoomBtn">공식 정보 가져오기 / 새로고침</button>
       </div>
       <div id="wtHitomiOwnedTagsItemsV2197" class="wtOwnedHitomiTagsItemsV2197"></div>
       <button id="wtHitomiOwnedTagsMoreV2197" type="button" class="zoomBtn wtOwnedHitomiTagsMoreV2197" hidden>전체보기</button>
@@ -31372,8 +31414,8 @@ html[data-wv-base-theme-v3290="white"] #wvActualRootDialogV3446{background:#fff;
 
     
     <div id="wtDisplaySearchTabsV1932" class="wtDisplaySearchTabsV1932" role="tablist" aria-label="Display 검색 종류" hidden>
-      <button id="wtDisplaySearchHitomiV1932" type="button" class="zoomBtn" role="tab" aria-controls="wtHitomiSeriesSearchBoxV1797" aria-selected="false">히토미 검색</button>
-      <button id="wtDisplaySearchGeneralV1932" type="button" class="zoomBtn" role="tab" aria-controls="wtIlilDisplayMergeV1847" aria-selected="false">일반만화 검색</button>
+      <button id="wtDisplaySearchHitomiV1932" type="button" class="zoomBtn" role="tab" aria-controls="wtHitomiSeriesSearchBoxV1797" aria-selected="false" title="로컬호스트 서버 연결이 필요한 기능입니다.">히토미 검색</button>
+      <button id="wtDisplaySearchGeneralV1932" type="button" class="zoomBtn" role="tab" aria-controls="wtIlilDisplayMergeV1847" aria-selected="false" title="로컬호스트 서버 연결이 필요한 기능입니다.">일반만화 검색</button>
     </div>
 
     <section id="wtHitomiSeriesV1796" hidden aria-label="히토미 추가 시리즈 번호 관리">
@@ -31385,7 +31427,7 @@ html[data-wv-base-theme-v3290="white"] #wvActualRootDialogV3446{background:#fff;
         <button id="wtHitomiSeriesAddV1796" class="zoomBtn" type="button">추가</button>
       </div>
       <div id="wtHitomiSeriesStatusV1796" class="wtHitomiSeriesStatusV1796" role="status" aria-live="polite"></div>
-      <button type="button" id="wtHitomiSeriesReopenSearchV1816" class="zoomBtn wtHitomiSeriesReopenSearchV1816" aria-controls="wtHitomiSeriesSearchBoxV1797" aria-expanded="false" hidden>히토미 검색 열기</button>
+      <button type="button" id="wtHitomiSeriesReopenSearchV1816" class="zoomBtn wtHitomiSeriesReopenSearchV1816" aria-controls="wtHitomiSeriesSearchBoxV1797" aria-expanded="false" hidden title="로컬호스트 서버 연결이 필요한 기능입니다.">히토미 검색 열기</button>
       <div class="wtHitomiSeriesSearchBoxV1797" id="wtHitomiSeriesSearchBoxV1797">
         <div class="wtHitomiSeriesSearchHeaderV1797">
           <span>히토미 작가·그룹·제목 검색</span>
@@ -31406,7 +31448,7 @@ html[data-wv-base-theme-v3290="white"] #wvActualRootDialogV3446{background:#fff;
           <button type="button" id="wtHitomiSeriesGroupV1797" class="zoomBtn" aria-pressed="false">그룹</button>
           <button type="button" id="wtHitomiSeriesTitleV2048" class="zoomBtn" aria-pressed="false">제목</button>
           <input type="text" id="wtHitomiSeriesQueryV1797" autocomplete="off" placeholder="작가·그룹·제목 검색어" aria-label="히토미 작가·그룹·제목 검색어">
-          <button type="button" id="wtHitomiSeriesSearchV1797" class="zoomBtn">검색</button>
+          <button type="button" id="wtHitomiSeriesSearchV1797" class="zoomBtn" title="로컬호스트 서버 연결이 필요한 기능입니다.">검색</button>
           <button type="button" id="wtHitomiSeriesAssignV1797" class="zoomBtn" disabled>선택한 번호 추가 (0)</button>
           <button type="button" id="wtHitomiMergeApplyV1819" class="zoomBtn" disabled>대표 작품으로 병합</button>
         </div>
@@ -31436,7 +31478,7 @@ html[data-wv-base-theme-v3290="white"] #wvActualRootDialogV3446{background:#fff;
           <option value="all">전체 사이트</option>
         </select>
         <input type="search" id="wtIlilMergeQueryV1847" maxlength="100" placeholder="작품 제목으로 검색" aria-label="외부 만화 작품 제목 검색">
-        <button type="button" class="zoomBtn" id="wtIlilMergeSearchV1847">검색</button>
+        <button type="button" class="zoomBtn" id="wtIlilMergeSearchV1847" title="로컬호스트 서버 연결이 필요한 기능입니다.">검색</button>
         <button type="button" class="zoomBtn" id="wtIlilMergeResetV1847">검색 초기화</button>
         <button type="button" class="zoomBtn" id="wtIlilMergeFixFoldersV1851" hidden title="이미 병합된 회차의 중첩 폴더를 정리합니다">회차 폴더 정리</button>
       </div>
@@ -66856,6 +66898,47 @@ function closeComicOwnedCreatorMenuV1793(){
   window.removeEventListener('resize',active.onMove);
   window.removeEventListener('scroll',active.onMove,true);
 }
+function runComicOwnedCreatorSearchV3517(onOwned){
+    const folderScoped=!!wtGroupFilter || wtRecentOnlyV1090 || wtMissingOnlyV1092;
+    if(folderScoped){
+      wtRecentOnlyV1090=false;
+      wtMissingOnlyV1092=false;
+      setWtGroupFilter('');
+      clearComicFolderRailSelectionsV1077();
+      // Keep the top folder selection in sync with the actual unscoped list.
+      buildWtGroupButtons();
+    }
+    // When changing from a scoped folder, the displayed cards still belong to
+    // the old root. Skip v1088 snapshotting them under the new '전체' root.
+    onOwned?.(folderScoped?{skipCreatorReturnV2052:true}:undefined);
+    if(folderScoped)renderWtTagRail();
+}
+// v3539: only popup-originated creator searches require this health preflight.
+let comicCreatorExternalRequestV3539=0;
+async function openComicCreatorExternalSearchV3539(kind,name){
+  const request=++comicCreatorExternalRequestV3539;
+  if(!['author','group'].includes(kind)||!String(name||'').trim())return false;
+  const notice=(message,title='외부검색 · 로컬호스트 필요')=>{
+    if(window.WVInternalDialogV1834?.info)void window.WVInternalDialogV1834.info(title,message);
+    else alert(message);
+  };
+  if(location.origin!=='http://127.0.0.1:18765'){
+    notice('작가·그룹 외부검색은 로컬호스트 서버에서만 사용할 수 있습니다. 서버 설치·실행 후 http://127.0.0.1:18765/ 에서 웹뷰어를 열어 주세요.');
+    return false;
+  }
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),3500);
+  let ready=false;
+  try{
+    const response=await fetch('/__webviewer_local/health',{cache:'no-store',signal:controller.signal});
+    if(response.ok){const info=await response.json();ready=info?.product==='WebViewerLocal'&&info?.status==='ready';}
+  }catch(_){}finally{clearTimeout(timer);}
+  if(request!==comicCreatorExternalRequestV3539)return false;
+  if(!ready){notice('로컬호스트 서버에 연결할 수 없습니다. 웹뷰어 서버를 실행한 뒤 다시 시도해 주세요.');return false;}
+  const explorer=window.ComicHitomiExploreV1483;
+  if(typeof explorer?.open!=='function'){notice('히토미 검색 기능을 찾을 수 없습니다.','외부검색 안내');return false;}
+  void explorer.open(kind==='group'?'group':'artist',String(name).trim());
+  return true;
+}
 function openComicOwnedCreatorMenuV1793(anchor,kind,name,onOwned){
   if(!anchor?.isConnected)return;
   name=String(name||'').trim();
@@ -66889,29 +66972,10 @@ function openComicOwnedCreatorMenuV1793(anchor,kind,name,onOwned){
   };
   // v2052: Unlike a folder-scoped caption filter, this explicit action searches
   // every registered owned-comic root. Do not alter the Hitomi remote search.
-  const ownedButton=addButton('내 보유 검색',()=>{
-    const folderScoped=!!wtGroupFilter || wtRecentOnlyV1090 || wtMissingOnlyV1092;
-    if(folderScoped){
-      wtRecentOnlyV1090=false;
-      wtMissingOnlyV1092=false;
-      setWtGroupFilter('');
-      clearComicFolderRailSelectionsV1077();
-      // Keep the top folder selection in sync with the actual unscoped list.
-      buildWtGroupButtons();
-    }
-    // When changing from a scoped folder, the displayed cards still belong to
-    // the old root. Skip v1088 snapshotting them under the new '전체' root.
-    onOwned?.(folderScoped?{skipCreatorReturnV2052:true}:undefined);
-    if(folderScoped)renderWtTagRail();
-  });
-  addButton('히토미 검색',()=>{
-    const explorer=window.ComicHitomiExploreV1483;
-    if(typeof explorer?.open!=='function'){
-      alert('히토미 검색 기능을 찾을 수 없습니다.');
-      return;
-    }
-    void explorer.open(kind==='group'?'group':'artist',name);
-  });
+  const ownedButton=addButton('내 보유 검색',()=>runComicOwnedCreatorSearchV3517(onOwned));
+  const externalButtonV3539=addButton('히토미 검색',()=>void openComicCreatorExternalSearchV3539(kind,name));
+  externalButtonV3539.setAttribute('data-wv-local-required-v3537','');
+  externalButtonV3539.title='로컬호스트 서버 연결이 필요한 기능입니다.';
   const onOutside=event=>{
     if(!menu.contains(event.target) && !anchor.contains(event.target))closeComicOwnedCreatorMenuV1793();
   };
@@ -66938,6 +67002,7 @@ function openComicOwnedCreatorMenuV1793(anchor,kind,name,onOwned){
   ownedButton.focus({preventScroll:true});
 }
 function searchOrChooseComicCreatorV1793(anchor,kind,name,display,onOwned){
+  if(window.WvPosterSplitMenuV3513?.creatorMenuV3517(anchor))return;
   if(isOwnedHitomiCaptionV1793(display)){
     openComicOwnedCreatorMenuV1793(anchor,kind,name,onOwned);
   }else onOwned?.();
@@ -67071,8 +67136,8 @@ function selectOnlyOrToggleWtRailKey(key,optionsV2052=null) {
   // 같은 항목을 다시 눌러 해제할 때도 이전의 교차선택이 남지 않는다.
   clearOppositeComicCreatorRailSelectionsV1084(key);
 
-  // 기존에 선택되지 않았던 경우에만 다시 추가
-  if (!wasSelected) {
+  // Explicit v3517 search stays selected even if the same creator is already active.
+  if (!wasSelected || optionsV2052?.forceSelectCreatorV3517) {
     window.wtTagMultiSel.add(key);
   }
 
@@ -67091,7 +67156,7 @@ function selectOnlyOrToggleWtRailKey(key,optionsV2052=null) {
   }
 
   // 최종 체크 상태 반환
-  return !wasSelected;
+  return window.wtTagMultiSel.has(key);
 }
 function _normAuthorNameFromKey(key){
   key = String(key || '').trim();
@@ -68602,7 +68667,7 @@ window.addEventListener('webtoonlist:changed',()=>{cache.clear();});
   const box=$('wtHitomiOwnedTagsV2197'),api=window.ComicHitomiOwnedTagsV2197;
   if(!box||!api||!st)return;
   const isLocal=/^(zipcomic:@|fsdir:)/i.test(String(st.oldValue||''));
-  box.hidden=!isLocal;if(!isLocal)return;
+  box.hidden=st.tagOnlyV3534||!isLocal;if(!isLocal&&!st.tagOnlyV3534)return;
   if(session?.st!==st){session?.controller?.abort();session?.cleanup?.();session={st,controller:null,busy:false,expanded:false};}
   const current=session;
   const label=$('wtHitomiOwnedTagsSummaryV2197'),tags=$('wtHitomiOwnedTagsItemsV2197'),status=$('wtHitomiOwnedTagsStatusV2197');
@@ -68612,6 +68677,8 @@ window.addEventListener('webtoonlist:changed',()=>{cache.clear();});
   function render(){
    if(!live())return;
    const snap=api.snapshot(st.oldValue,st.oldDisplay),hasIds=!!snap.ids.length;
+   // A focused tag editor only exposes integrated tags for an actual representative/extra ID.
+   if(st.tagOnlyV3534&&!hasIds){box.hidden=true;return;}
    // v2204: rail subscription is GLOBAL, and every owned manga containing
    // the official tag participates automatically. Hitomi ONLINE rail is unrelated.
    const tagKey=t=>String(t||'').normalize('NFKC').trim().replace(/\s+/g,' ').toLocaleLowerCase();
@@ -68741,6 +68808,7 @@ window.addEventListener('webtoonlist:changed',()=>{cache.clear();});
    window.removeEventListener('comic:hitomi-owned-tags-v2197-changed',listener);
    window.removeEventListener('resize',listener);
   };
+  if(st.tagOnlyV3534)customInput.value='';
   status.textContent='저장된 태그 불러오는 중…';render();
   void Promise.all([api.ready,window.WVHitomiExtraSeriesV1796?.ready]).then(()=>{
    if(live()){status.textContent='';render();}
@@ -69453,23 +69521,62 @@ function fitWtDisplayViewportV3379(){
   panel.style.setProperty('--wd-w',w+'px');
   panel.style.setProperty('--wd-h',h+'px');
 }
-function openWtDisplayEditDialog(display, value, capEl = null, afterSave = null) {
+// v3537: Open the existing Display searches only after the actual local server responds.
+let wtExternalSearchRequestV3537=0;
+async function openWtExternalSearchV3537(display,value,capEl=null){
+  const request=++wtExternalSearchRequestV3537;
+  const notice=(message,title='외부검색 · 로컬호스트 필요')=>{
+    if(window.WVInternalDialogV1834?.info)void window.WVInternalDialogV1834.info(title,message);
+    else alert(message);
+  };
+  if(__wtDisplayEditState)return false;
+  if(location.origin!=='http://127.0.0.1:18765'){
+    notice('외부검색은 로컬호스트 서버에서만 사용할 수 있습니다. 서버 설치·실행 후 http://127.0.0.1:18765/ 에서 웹뷰어를 열어 주세요.');
+    return false;
+  }
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),3500);
+  let ready=false;
+  try{
+    const response=await fetch('/__webviewer_local/health',{cache:'no-store',signal:controller.signal});
+    if(response.ok){const info=await response.json();ready=info?.product==='WebViewerLocal'&&info?.status==='ready';}
+  }catch(_){}finally{clearTimeout(timer);}
+  if(request!==wtExternalSearchRequestV3537||__wtDisplayEditState)return false;
+  if(!ready){notice('로컬호스트 서버에 연결할 수 없습니다. 웹뷰어 서버를 실행한 뒤 다시 시도해 주세요.');return false;}
+  const v=String(value||'').trim();
+  if(!v||(!/^(?:zipcomic:@|fsdir:)/i.test(v)&&!window.WVHitomiExtraSeriesV1796?.originalIds?.(display,v)?.size)){
+    notice('이 작품은 기존 Display 외부검색 지원 대상이 아닙니다. 등록된 만화 ZIP·CBZ 또는 이미지 폴더에서 사용해 주세요.','외부검색 지원 대상 안내');
+    return false;
+  }
+  openWtDisplayEditDialog(display,v,capEl?.isConnected?capEl:null,null,false,true);
+  return !!__wtDisplayEditState?.externalSearchOnlyV3537;
+}
+function openWtDisplayEditDialog(display, value, capEl = null, afterSave = null, tagOnlyV3534 = false, externalSearchOnlyV3537 = false) {
+  const panelV3534=document.getElementById('wtDisplayEditPanel');
+  panelV3534?.classList.remove('wtMoveOnlyV3531','wtRenameOnlyV3533','wtTagOnlyV3534','wtExternalSearchOnlyV3537');
+  panelV3534?.classList.toggle('wtExternalSearchOnlyV3537',externalSearchOnlyV3537);
+  panelV3534?.classList.toggle('wtTagOnlyV3534',tagOnlyV3534);
+  const titleV3534=document.getElementById('wtDisplayTitleV3379');
+  if(titleV3534)titleV3534.textContent=externalSearchOnlyV3537?'외부검색':tagOnlyV3534?'Display 제목·태그 편집':'Display 제목 수정';
+  const closeV3537=document.getElementById('wtDisplayEditCancel');
+  if(closeV3537)closeV3537.textContent=externalSearchOnlyV3537?'닫기':'취소';
   document.getElementById('wtDisplayEditPanel')?.classList.remove('wtDisplayExternalMergeV1942');
   const layer = document.getElementById('wtDisplayEditLayer');
   const inp = document.getElementById('wtDisplayEditInput');
   if (!layer || !inp) {
     // fallback
-    wtPromptEditEntryFallback(display, value, capEl, afterSave);
+    if(!externalSearchOnlyV3537)wtPromptEditEntryFallback(display, value, capEl, afterSave);
     return;
   }
 
   ensureWtDisplayEditUiV2609();
-  ensureWtDisplayPathUiV2609();
+  if(!tagOnlyV3534&&!externalSearchOnlyV3537)ensureWtDisplayPathUiV2609();
   __wtDisplayEditState = {
     oldDisplay: String(display || '').trim(),
     oldValue: String(value || '').trim(),
     capEl,
-    afterSave
+    afterSave,
+    tagOnlyV3534,
+    externalSearchOnlyV3537
   };
 
   inp.value = __wtDisplayEditState.oldDisplay;
@@ -69480,16 +69587,31 @@ window.visualViewport?.addEventListener('resize',fitWtDisplayViewportV3379);
 window.visualViewport?.addEventListener('scroll',fitWtDisplayViewportV3379);
 window.addEventListener('resize',fitWtDisplayViewportV3379);
 document.getElementById('wtDisplayEditPanel').scrollTop=0;
-renderComicLiteDetailsV1300(__wtDisplayEditState);
-renderWtHitomiExtraSeriesV1796(__wtDisplayEditState);
-window.ComicHitomiOwnedTagsDisplayV2197?.open?.(__wtDisplayEditState);
-window.ComicIliltoonDisplayV1847?.open?.(__wtDisplayEditState);
-prepareWtDisplaySearchModeV1932(__wtDisplayEditState);
-renderDisplayTagButtons();
-renderDisplayPathReplaceUI();
-void prepareWtRealRenameButtonV1804(__wtDisplayEditState);
+if(externalSearchOnlyV3537){
+  renderWtHitomiExtraSeriesV1796(__wtDisplayEditState);
+  window.ComicIliltoonDisplayV1847?.open?.(__wtDisplayEditState);
+  prepareWtDisplaySearchModeV1932(__wtDisplayEditState);
+}else if(tagOnlyV3534){
+  renderDisplayTagButtons();
+  window.ComicHitomiOwnedTagsDisplayV2197?.open?.(__wtDisplayEditState);
+}else{
+  renderComicLiteDetailsV1300(__wtDisplayEditState);
+  renderWtHitomiExtraSeriesV1796(__wtDisplayEditState);
+  window.ComicHitomiOwnedTagsDisplayV2197?.open?.(__wtDisplayEditState);
+  window.ComicIliltoonDisplayV1847?.open?.(__wtDisplayEditState);
+  prepareWtDisplaySearchModeV1932(__wtDisplayEditState);
+  renderDisplayTagButtons();
+  renderDisplayPathReplaceUI();
+  void prepareWtRealRenameButtonV1804(__wtDisplayEditState);
+}
 
+const openedV3537=__wtDisplayEditState;
 setTimeout(() => {
+  if(__wtDisplayEditState!==openedV3537)return;
+  if(externalSearchOnlyV3537){
+    document.getElementById('wtDisplayEditCancel')?.focus({preventScroll:true});
+    return;
+  }
   inp.focus();
   inp.selectionStart = inp.selectionEnd = inp.value.length;
 }, 0);
@@ -69513,12 +69635,15 @@ function closeWtDisplayEditDialog() {
   window.ComicHitomiOwnedTagsDisplayV2197?.close?.();
   window.ComicIliltoonDisplayV1847?.close?.();
   const panel=document.getElementById('wtDisplayEditPanel');
-  panel?.classList.remove('wtDisplaySearchHitomiV1932','wtDisplaySearchGeneralV1932','wtHitomiSearchExpandedV1799','wtDisplayGeneralHasResultsV1939');
+  panel?.classList.remove('wtMoveOnlyV3531','wtRenameOnlyV3533','wtTagOnlyV3534','wtExternalSearchOnlyV3537','wtDisplaySearchHitomiV1932','wtDisplaySearchGeneralV1932','wtHitomiSearchExpandedV1799','wtDisplayGeneralHasResultsV1939');
   const tabs=document.getElementById('wtDisplaySearchTabsV1932');if(tabs)tabs.hidden=true;
+  const titleV3534=document.getElementById('wtDisplayTitleV3379');if(titleV3534)titleV3534.textContent='Display 제목 수정';
+  const closeV3537=document.getElementById('wtDisplayEditCancel');if(closeV3537)closeV3537.textContent='취소';
   __wtDisplayEditState = null;
 }
 
 function saveWtDisplayEditDialog() {
+  if(__wtDisplayEditState?.externalSearchOnlyV3537)return;
   if(__wtDisplayEditState?.renamingV1804||__wtDisplayEditState?.zipMoveBusyV1812||__wtDisplayEditState?.zipMoveCleanupBusyV1813||__wtDisplayEditState?.hitomiMergeBusyV1819||__wtDisplayEditState?.ililMergeBusyV1847)return;
   const st = __wtDisplayEditState;
   const inp = document.getElementById('wtDisplayEditInput');
@@ -179382,7 +179507,7 @@ function installVideoWorldCupUi() {
   const resetNativeOpenV3237=(...args)=>IDBFactory.prototype.open.call(indexedDB,...args);
   let resetReportV3237=null, resetStartedV3237=0, resetRunningV3237=false;
   const RESET_DELETE_SOFT_MS_V3240=15000, RESET_DELETE_TOTAL_MS_V3240=180000, RESET_VERIFY_MS_V3240=5000;
-  const resetBuildV3240=()=>Number(window.viewerCurrentHtmlBuildV789)||3515;
+  const resetBuildV3240=()=>Number(window.viewerCurrentHtmlBuildV789)||3541;
   function resetLogV3237(stage, data={}){
     if(!resetReportV3237)return;
     const {ms:operationMs,...rest}=data;
@@ -188430,7 +188555,7 @@ body:has(#wtBox:is(.music-tab-active-v968,.viewer-game-active-v1057)) [data-wv-a
 (function viewerLatestVersionV788(){
   'use strict';
 
-  const VIEWER_BUILD_V789 = 3515;
+  const VIEWER_BUILD_V789 = 3541;
   // Expose the actual HTML build to the separate localhost update checker.
   window.viewerCurrentHtmlBuildV789 = VIEWER_BUILD_V789;
 
@@ -197231,9 +197356,12 @@ async function central(file){
       if(!found)throw Error('ZIP64 파일 위치 정보가 없습니다.');
     }
     const name=decoder(data.subarray(p+46,p+46+nameLen),Boolean(flags&0x800));
+    if(name==='__webviewer_chapter_ids_v2057.json'&&!(flags&1)&&method===0&&compressed===size0&&size0<=512000&&local<file.size){
+      Object.defineProperty(out,'manifestEntryV3522',{value:{name,method,packed:compressed,plain:size0,local,crc:d.getUint32(p+16,true)},configurable:true});
+    }
     if(!name.endsWith('/') && validZipPagePathV2059(name) && !name.startsWith('__MACOSX/') && !name.split('/').at(-1).startsWith('._') && IMAGE.test(name) && !(flags&1) &&
        (method===0||method===8) && local<file.size && compressed<256*1024*1024 && size0<120*1024*1024){
-      out.push({name,method,compressed,size:size0,local});
+      out.push({name,method,compressed,size:size0,local,crc:d.getUint32(p+16,true)});
     }
     p=end;n++;
   }
@@ -198936,6 +199064,31 @@ async function openLightbox(value, fileJumpV1005=null){
     folderSeenV985.set(folder, inFolder);
     return { folder, inFolder, imagePath: rawPath };
   });
+  // v3540: For root-level pages, show the actual work title before the page count.
+  // Resolve once per opened work; do not scan the catalog or parse on page turns.
+  let rootPageTitleV3540='';
+  if(!isRemoteV1466 && folderTotalsV985.has('')){
+    let filenameV3540=String(file?.name||fileJumpV1005?.readerTitleV3540||'').trim();
+    if(!filenameV3540 && !savedDownloadV1651){
+      if(isFolderV992){
+        const folderInfoV3540=parseComicFsdirValueV1174(value);
+        filenameV3540=String(folderInfoV3540?.parts?.at(-1)||'').trim();
+        if(!filenameV3540 && folderInfoV3540?.rootId){
+          try{
+            const rootV3540=(await getComicRootsV978()).find(r=>String(r?.id)===folderInfoV3540.rootId);
+            filenameV3540=String(rootV3540?.name||rootV3540?.handle?.name||'').trim();
+          }catch(_){}
+        }
+      }else{
+        filenameV3540=String(p?.rel||'').replace(/\\/g,'/').split('/').at(-1)||'';
+      }
+    }
+    const rawTitleV3540=filenameV3540.replace(/\.(?:zip|cbz)$/i,'').trim();
+    if(rawTitleV3540){
+      try{rootPageTitleV3540=String(window.ComicHitomiDisplayTitleV2048?.clean?.(rawTitleV3540)||'').trim();}catch(_){}
+      if(!rootPageTitleV3540)rootPageTitleV3540=rawTitleV3540;
+    }
+  }
   function pageLabelV985(index) {
     const item = folderPagesV985[index];
     const total = pages.length;
@@ -198943,7 +199096,7 @@ async function openLightbox(value, fileJumpV1005=null){
     const chapterAtV1183=chapterGroupV1177?.members?.findIndex(m=>m.value===value)??-1;
     const prefixV1183=chapterAtV1183>=0
       ? `묶음 ${chapterAtV1183+1}/${chapterGroupV1177.members.length}화 · ` : '';
-    if (!item?.folder) return prefixV1183+`${index + 1} / ${total}`;
+    if (!item?.folder) return prefixV1183+(rootPageTitleV3540?rootPageTitleV3540+' · ':'')+`${index + 1} / ${total}`;
     const shownFolder = item.folder.split('/').filter(Boolean).join(' / ');
     return prefixV1183+`${shownFolder} · 폴더 ${item.inFolder}/${folderTotalsV985.get(item.folder)} · 회차 내 전체 ${index + 1}/${total}`;
   }
@@ -210580,6 +210733,7 @@ if(!hadSnapshot&&typeof idbGetComic==='function')void idbGetComic(KEY).then(data
    if(window.__viewerComicResetInProgressV1026||!validZip(value)||!Array.isArray(pages))return;
    await load();
    if(window.__viewerComicResetInProgressV1026)return;
+   if(pages.manifestEntryV3522)await window.WvOwnedMergeV3518?.restoreManifestIdsV3522?.(value,file,pages);
    const prev=records.get(value);
    const size=Number(file?.size)||0,modified=Number(file?.lastModified)||0;
    if(!force&&size>0&&modified>0&&isCanonicalV2586(prev)&&prev.size===size&&prev.modified===modified&&prev.total===pages.length){
@@ -213681,6 +213835,8 @@ window.ComicMangaDexGenresV1607=(()=>{'use strict';
  const text=(v)=>String(v||'').normalize('NFKC').trim();
  const workName=(site,w)=>site==='mangadex'?text(w?.attributes?.title?.ko||w?.attributes?.title?.en||Object.values(w?.attributes?.title||{})[0]||'MangaDex 작품'):text(w?.name||w?.title||'작품');
  const clean=(v)=>text(v).replace(/\[[^\]]{1,90}\]\s*/g,' ').replace(/\([^)]{1,60}\)\s*/g,' ').replace(/(?:\d+(?:\s*[~\-]\s*\d+)?\s*(?:화|편|회|권)|(?:ch|chapter|vol|volume)\.?\s*\d+)\s*$/iu,'').replace(/[\s_\-]+/g,' ').trim().toLocaleLowerCase();
+ // Shared title ranking: same rules as the original external merge chooser.
+ const rankTitleV3519=(needle,key,words=needle.split(/\s+/).filter(w=>w.length>1))=>key===needle?100:needle&&key.includes(needle)?80:needle&&needle.includes(key)&&key.length>=4?70:words.reduce((n,w)=>n+(key.includes(w)?10:0),0);
  const candidates=async()=>{
   if(typeof _webtoonListLoaded!=='undefined'&&!_webtoonListLoaded&&typeof preloadWebtoonListFromIndexedDb==='function')await preloadWebtoonListFromIndexedDb();
   const raw=typeof wtGetEntriesCached==='function'?wtGetEntriesCached(false):[];
@@ -213742,7 +213898,7 @@ window.ComicMangaDexGenresV1607=(()=>{'use strict';
    if(!shade.isConnected)return;
    const needle=clean(title),words=needle.split(/\s+/).filter(w=>w.length>1);
    const prepared=rows.map(row=>({row,key:clean(row.display),rawKey:text(row.display).toLocaleLowerCase()}));
-   const rank=row=>row.key===needle?100:needle&&row.key.includes(needle)?80:needle&&needle.includes(row.key)&&row.key.length>=4?70:words.reduce((n,w)=>n+(row.key.includes(w)?10:0),0);
+   const rank=row=>rankTitleV3519(needle,row.key,words);
    prepared.sort((a,b)=>rank(b)-rank(a)||a.row.display.localeCompare(b.row.display,'ko',{numeric:true}));
    if(!optionsV2152.publicDirect&&(site==='newtoki'||site==='ililtoon')){
      const exact=prepared.filter(item=>needle.length>=2&&item.key===needle);
@@ -213779,7 +213935,7 @@ window.ComicMangaDexGenresV1607=(()=>{'use strict';
   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');svg.innerHTML=icon;b.append(svg);
   b.onclick=e=>{e.preventDefault();e.stopPropagation();chooser(site,work);};return b;
  }
- window.ComicExternalChapterMergeV1942=Object.freeze({button,open:chooser});
+ window.ComicExternalChapterMergeV1942=Object.freeze({button,open:chooser,cleanTitleV3519:clean,rankTitleV3519});
 })();
 </script>
 <script id="comicMdxNativeLibraryV1466">(()=>{'use strict';const P='/__webviewer_local/mangadex/';const EXPLORE='/__webviewer_local/mangadex/explore';const BROWSE_LABELS={recent:'최근 등록',updates:'최근 업데이트',random:'무작위',advanced:'고급 검색'};const UUID=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;const valid=id=>UUID.test(String(id||''));const onLocalhost=()=>location.protocol==='http:'&&location.hostname==='127.0.0.1'&&location.port==='18765';const E=(tag,text,cls)=>{const el=document.createElement(tag);if(text!=null)el.textContent=text;if(cls)el.className=cls;return el;};const titleOf=item=>{const t=item?.attributes?.title||{},alt=item?.attributes?.altTitles||[];return String(t.ko||alt.find(x=>x?.ko)?.ko||t.ja||t.en||Object.values(t)[0]||'제목 없음');};const coversrc=item=>{const r=(item?.relationships||[]).find(x=>x?.type==='cover_art');const id=String(item?.id||''),file=String(r?.attributes?.fileName||'');return valid(id)?P+'cover?id='+encodeURIComponent(id)+(file&&/^[\w.-]{1,150}$/.test(file)?'&file='+encodeURIComponent(file):'')+'&size=256':'';};const state={active:false,name:'',author:null,authors:[],works:[],total:0,busy:false,epoch:0,cache:new Map(),initialClasses:'',initialStyle:null,status:'',book:null,browse:false,mode:'',browseArgs:{},seed:0,pageOffset:0,browsePending:[],browseScanned:0,browseMissingLanguages:0,favoritesMode:false,previousFavoriteView:null};const applyMdxColumnsV1471=()=>{const box=document.getElementById('wtList');if(!state.active||!box?.classList.contains('comicMdxLibraryV1466'))return;const inside=!!document.getElementById('wtLayer')?.contains(box);const normal=typeof wtColsNormal!=='undefined'?wtColsNormal:null;const layer=typeof wtColsLayer!=='undefined'?wtColsLayer:null;const fallback=typeof wtThumbCols!=='undefined'?wtThumbCols:8;const n=inside?(layer??normal??fallback):(normal??layer??fallback);box.style.setProperty('--mdx-cols-v1471',String(Math.max(1,Math.min(20,Number(n)||8))));};window.addEventListener('resize',()=>{if(state.active)requestAnimationFrame(applyMdxColumnsV1471);});document.addEventListener('change',()=>{if(state.active)requestAnimationFrame(applyMdxColumnsV1471);},true);const request=async route=>{const r=await fetch(P+route,{cache:'no-store'});if(!r.ok)throw Error(r.status===404?'로컬호스트 v9 서버 연결을 확인하세요.':'MangaDex 요청 실패 (HTTP '+r.status+')');return r.json();};const clear=()=>{if(!state.active)return;window.ComicExternalPosterCacheV1516?.cancelSite?.('MangaDex');++state.epoch;state.active=false;state.works=[];state.author=null;state.browse=false;state.favoritesMode=false;state.previousFavoriteView=null;state.busy=false;window.__comicMdxSyncSavedSelectionV1469?.();const box=document.getElementById('wtList');if(box){if(state.initialStyle!==null){box.className=state.initialClasses;box.style.cssText=state.initialStyle;}else{box.classList.remove('comicMdxLibraryV1466');box.style.removeProperty('--mdx-cols-v1471');}}state.initialClasses='';state.initialStyle=null;try{window.ComicListReuseV1314?.invalidate?.();}catch(_){}try{if(typeof renderWebtoonList==='function')renderWebtoonList(true);}catch(e){console.warn('[MangaDex] 로컬 목록 복원 실패',e);}};const toolbar=()=>{const wrap=E('div',null,'mdxLibraryToolbarV1466');const back=E('button','← 내 만화 목록');back.type='button';back.onclick=clear;const heading=E('strong',state.favoritesMode?'즐겨찾기 · MangaDex':state.author?state.author.attributes?.name+'의 작품':state.browse?BROWSE_LABELS[state.mode]+' · MangaDex':'MangaDex 작가 검색');const source=E('span','[출처] MangaDex');source.style.color='#89c9ff';const stat=E('span',state.status||'','mdxLibraryStatusV1466');wrap.append(back,heading,source);
@@ -218687,7 +218843,7 @@ cards.append(item);}r.append(label,cards);host.append(r);}
    if(!pages?.length)throw Error('저장파일에 지원되는 이미지가 없습니다: '+base);
    const prior=document.querySelector('#comicZipLightboxV984');
    if(prior)throw Error('현재 열려 있는 만화 뷰어를 먼저 닫아주세요.');
-   await window.ComicZipV979.openLightbox(value,{value,file,pages,savedDownloadV1651:true});
+   await window.ComicZipV979.openLightbox(value,{value,file,pages,savedDownloadV1651:true,readerTitleV3540:name});
    return true;
  }
  // Cover logic: original Posters cache first, otherwise the downloaded file's
@@ -237014,6 +237170,12 @@ html #wtLayer:is([data-wv-css-shelf-v2623],#wtBox#wtList.wtShelfThemeOnV1217):is
    Closing or resetting the search automatically restores the tag section. */
 #wtDisplayEditPanel.wtDisplaySearchHitomiV1932.wtHitomiSearchExpandedV1799 #wtHitomiOwnedTagsV2197,
 #wtDisplayEditPanel.wtDisplaySearchGeneralV1932.wtDisplayGeneralHasResultsV1939 #wtHitomiOwnedTagsV2197{display:none!important}
+/* v3538: Give the active result grid the title/tag editor space.
+   CSS only: unsaved title and tags remain in the same inputs until confirmed.
+   Existing search expansion/reset state automatically restores the editor. */
+#wtDisplayEditPanel:not(.wtExternalSearchOnlyV3537):is(.wtDisplaySearchHitomiV1932.wtHitomiSearchExpandedV1799,.wtDisplaySearchGeneralV1932.wtDisplayGeneralHasResultsV1939) > :is(.wtDisplayEditHeadV1804,#wtDisplayEditInput,#wtDisplayTagHelpV3534,#wtDisplayTagBox,#comicLiteDetailsV1300),
+#wtDisplayEditPanel:not(.wtExternalSearchOnlyV3537):is(.wtDisplaySearchHitomiV1932.wtHitomiSearchExpandedV1799,.wtDisplaySearchGeneralV1932.wtDisplayGeneralHasResultsV1939) #wtDisplayEditClearTags{display:none!important}
+
 /* Hitomi keeps its existing v1799 expansion behavior; the general list is absent. */
 </style>
 <style id="wtHitomiMergeCssV1819">
@@ -237174,13 +237336,23 @@ window.ComicHitomiMergedNameV1935=(()=>{'use strict';
  const numericAtEnd=/(?:^|\s|[\[(（])(?:제\s*)?(\d{1,4})(?:\s*[~～〜–-]\s*(\d{1,4}))?\s*(화|회|편|권|話|장|부)?\s*[\])）]?\s*$/u;
  const englishAtEnd=/(?:^|\s)(?:part|episode|ep|chapter|ch|volume|vol)\.?\s*(\d{1,4})\s*$/iu;
  const ordinalAtEnd=/(?:^|\s|[\[(（])(상편|중편|하편|전편|후편|상|중|하)(?:\s*[\])）])?\s*$/u;
- function parse(value){
+ // Local files may have no separator before an explicit unit (e.g. 작품2화).
+ // A bare trailing number still needs a separator to avoid guessing title digits.
+ const localNumericV3521=/(?:제\s*|第\s*)?(\d{1,4})(?:\s*[~～〜–-]\s*(\d{1,4}))?\s*(화|회|편|권|話|장|부)\s*$/u;
+ function numericMatchV3521(value,owned){
+  const direct=numericAtEnd.exec(value);
+  if(direct||!owned)return direct;
+  const adjacent=localNumericV3521.exec(value);
+  if(adjacent&&(adjacent.index===0||!/\d/u.test(value[adjacent.index-1])))return adjacent;
+  return null;
+ }
+ function parse(value,owned=false){
   const src=removeId(titleApi()?.folderTitle?.(filenameNoExt(value))||filenameNoExt(value));
-  let m=numericAtEnd.exec(src);
+  let m=numericMatchV3521(src,owned);
   if(m){const a=Number(m[1]),b=Number(m[2]||m[1]);
     if(a>=1&&b>=a&&b<=500&&b-a<=100){
       const root=src.slice(0,m.index).trim();
-      if(root.length>=2)return {type:'numeric',from:a,to:b,root,unit:m[3]||'화'};
+      if(root.length>=2)return {type:'numeric',from:a,to:b,root,unit:m[3]||(owned?'':'화')};
     }
   }
   m=englishAtEnd.exec(src);
@@ -237195,9 +237367,9 @@ window.ComicHitomiMergedNameV1935=(()=>{'use strict';
  const rawSuffix=s=>{const m=/\s*\(\d{6,8}\)\s*$/u.exec(s);return {body:m?s.slice(0,m.index).trimEnd():s,suffix:m?m[0].trimEnd():''};};
  // Return the unchanged physical basename when no unambiguous chapter range exists.
  // A null proposal means no rename dialog will interrupt a successful merge.
- function propose(oldFileName,chapterLabels){
+ function propose(oldFileName,chapterLabels,owned=false){
   const oldBase=filenameNoExt(oldFileName),{body,suffix}=rawSuffix(oldBase);
-  const info=(Array.isArray(chapterLabels)?chapterLabels:[]).map(parse);
+  const info=(Array.isArray(chapterLabels)?chapterLabels:[]).map(x=>parse(x,owned));
   if(info.length<2||info.some(x=>!x))return null;
   if(new Set(info.map(x=>x.type)).size!==1)return null;
   const root=normalized(info[0].root);
@@ -237206,7 +237378,7 @@ window.ComicHitomiMergedNameV1935=(()=>{'use strict';
   const sorted=[...numbers].sort((a,b)=>a-b);
   if(sorted.length<2||sorted.some((n,i)=>i&&n!==sorted[i-1]+1))return null;
   const from=sorted[0],to=sorted.at(-1);
-  const oldInfo=parse(body);
+  const oldInfo=parse(body,owned);
   let prefix,unit='화';
   if(oldInfo){
     if(oldInfo.type!==info[0].type||normalized(oldInfo.root)!==root)return null;
@@ -237215,8 +237387,8 @@ window.ComicHitomiMergedNameV1935=(()=>{'use strict';
       const hit=ordinalAtEnd.exec(body);if(!hit)return null;
       prefix=body.slice(0,hit.index).trimEnd();unit='편';
     }else{
-      const hit=numericAtEnd.exec(body)||englishAtEnd.exec(body);if(!hit)return null;
-      prefix=body.slice(0,hit.index).trimEnd();unit=oldInfo.unit||'화';
+      const hit=numericMatchV3521(body,owned)||englishAtEnd.exec(body);if(!hit)return null;
+      prefix=body.slice(0,hit.index).trimEnd();unit=owned?oldInfo.unit:(oldInfo.unit||'화');
       if(unit==='話')unit='화';
     }
   }else{
@@ -237328,17 +237500,20 @@ window.ComicHitomiMergedNameV1935=(()=>{'use strict';
    // v2057: An archive with clean chapter-folder labels still needs its original
    // website episode IDs so future merges can detect duplicates reliably.
    const manifest=out.find(row=>row.name===MANIFEST_V2057);
-   if(manifest){
+   out.manifestV2057=manifest?await readManifestV2057(manifest):[];
+   return out;
+ }
+ const validManifestIdV3522=(site,id)=>/^(?:ililtoon|marumaru|toonkor|newtoki|mangadex|hitomi)$/.test(site)&&
+   (site==='hitomi'?/^\d{6,8}$/.test(id)&&Number(id)>0:/^[\w-]{1,90}$/.test(id));
+ async function readManifestV2057(manifest){
      if(manifest.method!==0||manifest.packed!==manifest.plain||manifest.plain>512000)throw Error('회차 ID 목차 형식을 확인할 수 없습니다.');
      const at=await compressedOffset(manifest);
      const bytes=new Uint8Array(await manifest.file.slice(at,at+manifest.packed).arrayBuffer());
      if(crc32V2057(bytes)!==manifest.crc)throw Error('회차 ID 목차 CRC 검사 실패');
      let data;try{data=JSON.parse(new TextDecoder().decode(bytes));}catch(_){throw Error('회차 ID 목차 JSON 오류');}
      if(data?.version!==1||!Array.isArray(data.chapters)||data.chapters.length>10000)throw Error('지원되지 않는 회차 ID 목차');
-     out.manifestV2057=data.chapters.map(row=>({folder:String(row.folder||''),site:String(row.site||''),id:String(row.id||'')}))
-       .filter(row=>row.folder.length<=240&&validName(row.folder)&&/^(?:ililtoon|marumaru|toonkor|newtoki|mangadex)$/.test(row.site)&&/^[\w-]{1,90}$/.test(row.id));
-   }else out.manifestV2057=[];
-   return out;
+     return data.chapters.map(row=>({folder:String(row.folder||''),site:String(row.site||''),id:String(row.id||'')}))
+       .filter(row=>row.folder.length<=240&&validName(row.folder)&&validManifestIdV3522(row.site,row.id));
  }
  // CRC32 only for the small uncompressed WebViewer internal chapter-ID manifest.
  function crc32V2057(bytes){let crc=0xffffffff;for(const b of bytes){crc^=b;for(let j=0;j<8;j++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);}return (crc^0xffffffff)>>>0;}
@@ -237399,6 +237574,7 @@ window.ComicHitomiMergedNameV1935=(()=>{'use strict';
    if(!av.length||!bv.length)throw Error('양쪽 ZIP에서 이미지가 발견되지 않았습니다.');
    if(av.length>60000||bv.length>60000||av.length+bv.length>65000)throw Error('병합 이미지가 너무 많습니다 (최대 65,000장).');
    if(av.some(e=>!am.has(e.name))||bv.some(e=>!bm.has(e.name)))throw Error('원본 이미지 순서를 확인하지 못했습니다.');
+   if((br.manifestV2057||[]).length)throw Error('회차별 ID가 있는 합본은 보유 작품 병합 메뉴에서 병합하세요.');
    const otherImages=ar.filter(e=>IMAGE.test(e.name));if(otherImages.length!==av.length)throw Error('대표 ZIP에 뷰어가 인식하지 못하는 이미지가 있어 병합하지 않습니다.');
    if(br.filter(e=>IMAGE.test(e.name)).length!==bv.length)throw Error('병합 ZIP에 뷰어가 인식하지 못하는 이미지가 있어 병합하지 않습니다.');
    const hasFolders=av.some(e=>e.name.includes('/'));
@@ -237493,17 +237669,18 @@ window.ComicHitomiMergedNameV1935=(()=>{'use strict';
  // v1933: A preview-only order editor. Existing representative stays first; individual
  // newly selected works can be dragged, moved or positioned by ordinal number.
  function chooseOrderV1933(st,selected){
-   const titles=window.ComicHitomiMergeTitleV1933;
+   const titles=window.ComicHitomiMergeTitleV1933,owned=st?.ownedLocalMergeV3518===true;
    const opts=selected.map((x,i)=>({...x,rank:titles.order(x.title),sourceIndex:i}));
    if(!st?.preserveInputOrderV1937&&opts.length>1&&opts.every(x=>x.rank!==null)&&new Set(opts.map(x=>x.rank)).size===opts.length)
      opts.sort((a,b)=>a.rank-b.rank||a.sourceIndex-b.sourceIndex);
    return new Promise(resolve=>{
-     const shade=document.createElement('div');shade.id='wtHitomiMultiOrderV1933';
+     const shade=document.createElement(owned?'dialog':'div');shade.id='wtHitomiMultiOrderV1933';
      shade.style.cssText='position:fixed;inset:0;z-index:2147483647;background:#000c;display:flex;align-items:center;justify-content:center;padding:14px;box-sizing:border-box';
-     const panel=document.createElement('section');panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label','히토미 병합 순서 확인');
+     if(owned){shade.classList.add('wvOwnedMergeOrderV3518');shade.style.cssText+=';margin:0;border:0;width:100%;height:100%;max-width:none;max-height:none;';shade.addEventListener('cancel',e=>{e.preventDefault();finish(null);});}
+     const panel=document.createElement('section');panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label',owned?'보유 작품 병합 순서 확인':'히토미 병합 순서 확인');
      panel.style.cssText='background:#182638;color:#eaf4fe;border:1px solid #6386a9;box-shadow:0 18px 55px #000c;border-radius:12px;padding:16px;box-sizing:border-box;width:min(790px,100%);max-height:90vh;display:flex;flex-direction:column;gap:9px;font:13px/1.5 var(--webviewer-ui-font-v1545,sans-serif)';
-     const head=document.createElement('strong');head.textContent='히토미 병합 순서 확인 ('+opts.length+'개 신규)';head.style.cssText='font-size:16px';
-     const desc=document.createElement('div');desc.textContent='제목의 화수·상중하 정보를 확인하고 순서를 바꾸세요. 화면에는 번호 숨김 · 저장 폴더에는 (히토미번호) 추가 · 합본 후 실제 파일명 변경 여부 확인';desc.style.color='#c6d7e7';
+     const head=document.createElement('strong');head.textContent=owned?'보유 작품 병합 순서 확인 ('+opts.length+'개 추가)':'히토미 병합 순서 확인 ('+opts.length+'개 신규)';head.style.cssText='font-size:16px';
+     const desc=document.createElement('div');desc.textContent=owned?'대표 작품은 첫 번째로 유지됩니다. 추가 작품의 순서를 바꾸세요. 검증 후 대표 ZIP에 반영하며, 추가 원본의 삭제 여부는 완료 후 선택합니다.':'제목의 화수·상중하 정보를 확인하고 순서를 바꾸세요. 화면에는 번호 숨김 · 저장 폴더에는 (히토미번호) 추가 · 합본 후 실제 파일명 변경 여부 확인';desc.style.color='#c6d7e7';
      const rowStyle='display:flex;gap:9px;align-items:center;border:1px solid #486481;border-radius:7px;background:#233b50;padding:8px;min-height:42px;box-sizing:border-box';
      const old=document.createElement('div');old.style.cssText=rowStyle+';background:#2c3746;border-color:#768a9d';
      const oldLabel=document.createElement('strong');oldLabel.textContent='0001 · 기존 대표작';oldLabel.style.cssText='white-space:nowrap;min-width:100px;color:#bdd3e8';
@@ -237539,8 +237716,14 @@ window.ComicHitomiMergedNameV1935=(()=>{'use strict';
      const finish=value=>{if(ended)return;ended=true;document.removeEventListener('keydown',onKey,true);shade.remove();resolve(value);};
      const onKey=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();finish(null);}};
      const cancel=makeBtn('취소',()=>finish(null));const okay=makeBtn('이 순서로 병합',()=>finish([...items]));okay.style.background='#256aab';
+     if(owned)okay.onclick=async()=>{okay.disabled=true;try{
+       const handle=st.ownedMergeRootV3518?.handle;
+       const granted=handle?.requestPermission?await handle.requestPermission({mode:'readwrite'}):await handle?.queryPermission?.({mode:'readwrite'});
+       if(granted!=='granted')throw Error('대표 작품 폴더의 쓰기 권한이 필요합니다.');
+       finish([...items]);
+     }catch(e){alert(String(e?.message||e));okay.disabled=false;}};
      foot.append(cancel,okay);panel.append(head,desc,old,list,controls,foot);shade.append(panel);
-     shade.onclick=e=>{if(e.target===shade)finish(null);};document.addEventListener('keydown',onKey,true);document.body.append(shade);draw();
+     shade.onclick=e=>{if(e.target===shade)finish(null);};document.addEventListener('keydown',onKey,true);document.body.append(shade);if(owned)shade.showModal();draw();
    });
  }
  // Order groups as numbered ZIP folder names, not gallery IDs. All files are
@@ -237567,19 +237750,27 @@ window.ComicHitomiMergedNameV1935=(()=>{'use strict';
    let count=oldImages.length;
    for(const source of sources){const pages=await reader.central(source.file),entries=await parseZip(source.file),map=new Map(entries.map(e=>[e.name,e]));
      if(!pages.length||pages.some(e=>!map.has(e.name))||entries.filter(e=>IMAGE.test(e.name)).length!==pages.length)throw Error('병합 대상 이미지가 누락되었거나 손상되었습니다: '+source.id);
+     if((entries.manifestV2057||[]).length)throw Error('회차별 ID가 있는 합본은 보유 작품 병합 메뉴에서 병합하세요.');
      count+=pages.length;groups.push({kind:'new',label:source.title,images:pages,entryMap:map,id:source.id});
    }
    if(count>65000||oldEntries.length+count>65535)throw Error('병합한 이미지 또는 ZIP 항목이 지원 한도를 초과합니다.');
    const width=Math.max(5,String(count).length),plan=[];
-   for(const entry of oldEntries)if(!IMAGE.test(entry.name))plan.push({entry,name:entry.name});
+   const manifest=[],oldFolderMap=new Map();
+   for(const entry of oldEntries)if(!IMAGE.test(entry.name)&&entry.name!==MANIFEST_V2057)plan.push({entry,name:entry.name});
    groups.forEach((group,i)=>{
      const folder=String(i+1).padStart(4,'0')+'_'+titles.folderName(group.label,group.id,72);
+     if(group.kind==='old'&&!group.flat)oldFolderMap.set(group.root,folder);
      group.images.forEach((page,k)=>{
        const entry=group.entryMap.get(page.name),relative=group.kind==='old'&&!group.flat?page.name.slice(group.root.length+1):'';
        const target=group.kind==='old'&&relative?relative:pad(k+1,width)+'.'+basenameExt(page.name);
        plan.push({entry,name:folder+'/'+target});
      });
    });
+   for(const row of oldEntries.manifestV2057||[]){
+     const folder=oldFolderMap.get(row.folder);if(!folder)throw Error('기존 회차 ID를 보존할 수 없어 병합을 중지했습니다.');
+     manifest.push({...row,folder});
+   }
+   if(manifest.length){const entry=storedEntryV2057(JSON.stringify({version:1,chapters:manifest}));plan.push({entry,name:entry.name});}
    const seen=new Set();for(const row of plan){const key=row.name.toLocaleLowerCase('en');if(seen.has(key))throw Error('병합 파일명이 중복됩니다: '+row.name);seen.add(key);}
    return {plan,oldCount:oldImages.length,newCount:count-oldImages.length,groups:groups.length,chapterLabels:groups.map(g=>g.label)};
  }
@@ -237587,7 +237778,7 @@ window.ComicHitomiMergedNameV1935=(()=>{'use strict';
  // Uses the already tested v1804 safe rename, migrating all file-path based
  // bookmarks, reading history, covers and Hitomi secondary IDs together.
  async function offerPhysicalRenameV1935(st,oldPhysicalName,chapterLabels){
-   const suggest=window.ComicHitomiMergedNameV1935?.propose?.(oldPhysicalName,chapterLabels);
+   const suggest=window.ComicHitomiMergedNameV1935?.propose?.(oldPhysicalName,chapterLabels,st.ownedLocalMergeV3518===true);
    if(!suggest)return null; // Ambiguous, non-contiguous or unrelated chapter titles.
    const engine=window.ComicDisplayPhysicalRenameV1804;
    if(!engine?.prepare||!engine?.rename)return null;
@@ -237598,14 +237789,15 @@ window.ComicHitomiMergedNameV1935=(()=>{'use strict';
    let root;
    try{root=(await zip().findFile(currentValue)).root;if(!root?.handle)return null;}
    catch(e){console.warn('[Hitomi post-merge rename root]',e);return null;}
-   const answer=await window.WVInternalDialogV1834.confirm('실제 제목을 변경하시겠습니까?',
+   let answer;
+   try{
+   answer=await window.WVInternalDialogV1834.confirm('실제 제목을 변경하시겠습니까?',
      '병합 및 검증이 모두 완료됐습니다.\n\n기존 파일명:\n'+prepared.oldName+
      '\n\n변경될 파일명:\n'+prepared.newName+
      '\n\n[진행]을 누를 때만 실제 ZIP 이름을 변경합니다.\n읽기 기록·즐겨찾기·추가번호 연결도 함께 이전합니다.\n[취소]하면 병합은 유지되고 기존 이름 그대로 남습니다.',
      ()=>typeof root.handle.requestPermission==='function'?root.handle.requestPermission({mode:'readwrite'}):'granted');
-   if(answer===false){update('병합 완료 · 실제 파일명은 기존대로 유지했습니다.');return null;}
+   if(answer===false){st.ownedRenameNoteV3521='실제 파일명은 기존대로 유지했습니다.';update('병합 완료 · 실제 파일명은 기존대로 유지했습니다.');return null;}
    st.renamingV1804=true;
-   try{
      const granted=await answer;
      if(granted!=='granted')throw Error('실제 파일명을 변경할 쓰기권한이 필요합니다.');
      update('병합 완료 · 실제 파일명과 연결 기록 이전 중…');
@@ -237625,34 +237817,136 @@ window.ComicHitomiMergedNameV1935=(()=>{'use strict';
      return result;
    }catch(e){
      console.error('[Hitomi post-merge physical rename]',e);
+     st.ownedRenameNoteV3521='파일명 변경 실패 또는 확인 필요';
      update('병합은 완료됐지만 실제 파일명 변경 실패 또는 확인 필요');
      await window.WVInternalDialogV1834.error('병합 완료 · 파일명 변경 확인',
        'ZIP 병합은 이미 완료되었습니다.\n파일 이름 변경만 실패했거나 수동 확인이 필요합니다.\n\n'+String(e?.message||e));
      return null;
    }finally{st.renamingV1804=false;}
  }
+ // v3518: local-only ZIP plan. Source order is explicit; do not invent gallery IDs
+ // or discard chapter boundaries in an already grouped source.
+ const ownedArchiveValueV3518=value=>/^zipcomic:@[^/]+\/.+\.(?:zip|cbz)$/i.test(String(value||''));
+ // Explicit Hitomi suffixes are the only legacy folder-level evidence.
+ function explicitFolderIdV3522(label){
+   const text=String(label||'');
+   const ids=[...new Set([...text.matchAll(/\((\d{6,8})\)/gu)].map(m=>number(m[1])).filter(Boolean))];
+   const last=/\((\d{6,8})\)\s*$/u.exec(text);
+   if(last&&ids.length===1)return ids[0];
+   const legacy=/^ZZZZ_병합_(\d{6,8})(?:$|[_ -])/u.exec(text);
+   return legacy&&!ids.length?number(legacy[1]):'';
+ }
+ function physicalNameV3522(value){
+   try{return decodeURIComponent(String(value||'').split('/').slice(1).join('/')).split(/[\\/]/).pop().replace(/\.(?:zip|cbz)$/iu,'');}catch(_){return '';}
+ }
+ function originalIdsV3522(row){
+   const ids=new Set([...(api()?.originalIds?.(row.title||row.display,row.value)||[]),...(api()?.originalIds?.(physicalNameV3522(row.value),'')||[])]);
+   return [...ids].map(number).filter(Boolean);
+ }
+ function singleSourceIdV3522(src,entries,runs){
+   if(runs.length!==1||(entries.manifestV2057||[]).length)return '';
+   const ids=new Set([...originalIdsV3522(src),...(api()?.get?.(src.value)||[]).map(number).filter(Boolean)]);
+   const direct=new Set([explicitFolderIdV3522(src.title),explicitFolderIdV3522(physicalNameV3522(src.value))].filter(Boolean));
+   return ids.size===1&&direct.size===1&&ids.has([...direct][0])?[...direct][0]:'';
+ }
+ const restoringManifestV3522=new Map();
+ async function restoreManifestIdsV3522(value,file,pages){
+   if(busy||window.__viewerComicResetInProgressV1026||!pages?.manifestEntryV3522||!api())return;
+   if(restoringManifestV3522.has(value))return restoringManifestV3522.get(value);
+   const task=(async()=>{
+     const rows=await readManifestV2057({...pages.manifestEntryV3522,file});
+     const live=new Set(pages.filter(p=>p.name.includes('/')).map(p=>p.name.split('/')[0]));
+     const ids=rows.filter(r=>r.site==='hitomi'&&live.has(r.folder)).map(r=>number(r.id)).filter(Boolean);
+     if(!ids.length||!await api().ready||busy||window.__viewerComicResetInProgressV1026)return;
+     const row=sourceValues().find(r=>r.value===value)||{value,display:physicalNameV3522(value)};
+     const original=new Set(api().originalIds(row.display,row.value)),old=api().get(value);
+     const next=[...new Set([...old,...ids.filter(id=>!original.has(id))])];
+     if(next.length>100){console.warn('[Hitomi manifest] 추가번호 한도 초과',value);return;}
+     if(next.some(id=>!old.includes(id)))await api().save(value,next);
+   })().catch(e=>console.warn('[Hitomi manifest restore]',e)).finally(()=>restoringManifestV3522.delete(value));
+   restoringManifestV3522.set(value,task);return task;
+ }
+ async function ownedBatchPlanV3518(original,sources,representative){
+   const plan=[],groups=[],manifest=[],seen=new Set(),hitomiIds=new Set();let count=0,oldCount=0;
+   const all=[{file:original,title:representative.display,value:representative.value},...sources];
+   for(let i=0;i<all.length;i++){
+     const src=all[i],pages=await zip().central(src.file),entries=await parseZip(src.file);
+     const map=new Map(entries.map(e=>[e.name,e]));
+     if(!pages.length||entries.filter(e=>IMAGE.test(e.name)).length!==pages.length||pages.some(e=>!map.has(e.name))||map.size!==entries.length)throw Error('ZIP 이미지 목록을 안전하게 확인할 수 없습니다: '+src.title);
+     count+=pages.length;if(count>65000)throw Error('병합한 이미지가 65,000장을 초과합니다.');
+     if(i===0){oldCount=pages.length;for(const entry of entries)if(!IMAGE.test(entry.name)&&entry.name!==MANIFEST_V2057)plan.push({entry,name:entry.name});}
+     const runs=[];
+     // Preserve exact reader order (including cover-first sorting) rather
+     // than regrouping noncontiguous pages by directory.
+     for(const page of pages){
+       const key=page.name.includes('/')?page.name.split('/')[0]:'';
+       if(!runs.length||runs.at(-1).key!==key)runs.push({key,images:[]});
+       runs.at(-1).images.push(page);
+     }
+     const remap=new Map(),split=new Set(),titles=window.ComicHitomiMergeTitleV1933;
+     const single=singleSourceIdV3522(src,entries,runs);
+     for(const id of originalIdsV3522(src))hitomiIds.add(id);
+     for(const {key,images} of runs){
+       const folderId=explicitFolderIdV3522(key);
+       const label=key&&!(single&&(!folderId||folderId===single))?titles.safe(key.replace(/^\d{1,6}[_ -]/u,''),100):titles.folderName(src.title,single||'',100);
+       const folder=String(groups.length+1).padStart(5,'0')+'_'+(label||'작품');
+       if(!validName(folder))throw Error('안전하지 않은 회차 폴더명: '+folder);
+       if(remap.has(key))split.add(key);else remap.set(key,folder);
+       groups.push(label);
+       images.forEach((page,k)=>plan.push({entry:map.get(page.name),name:folder+'/'+pad(k+1,5)+'.'+basenameExt(page.name)}));
+     }
+     for(const row of entries.manifestV2057||[]){
+       const folder=remap.get(row.folder);
+       if(!folder||split.has(row.folder))throw Error('기존 회차 ID와 이미지 순서를 안전하게 함께 유지할 수 없습니다: '+row.folder);
+       manifest.push({...row,folder});if(row.site==='hitomi')hitomiIds.add(number(row.id));
+     }
+     const already=new Set((entries.manifestV2057||[]).map(r=>r.folder));
+     for(const [key,folder] of remap){
+       if(already.has(key)||split.has(key))continue;
+       // Existing numbered chapter names are explicit; no assigning a
+       // representative ID to a multi-chapter archive's first folder.
+       const id=explicitFolderIdV3522(key)||single;
+       if(id){manifest.push({folder,site:'hitomi',id});hitomiIds.add(id);}
+     }
+   }
+   if(manifest.length){
+     if(manifest.length>10000)throw Error('회차 ID 목차가 10,000개를 초과합니다.');
+     const entry=storedEntryV2057(JSON.stringify({version:1,chapters:manifest}));plan.push({entry,name:entry.name});
+   }
+   if(plan.length>65535)throw Error('병합 ZIP 항목 한도를 초과합니다.');
+   for(const p of plan){const key=p.name.toLocaleLowerCase('en');if(seen.has(key))throw Error('병합 파일명 충돌: '+p.name);seen.add(key);}
+   return {plan,oldCount,newCount:count-oldCount,groups:groups.length,chapterLabels:groups,hitomiIds:[...hitomiIds].filter(Boolean)};
+ }
+
  async function mergeManyV1933(st,selected){
+   const owned=st.ownedLocalMergeV3518===true;
    if(!selected?.length)return;
-   if(selected.length===1){const x=selected[0];return merge(st,x.id,x.online?x.card:null,x.title);}
-   if(busy||imageDeleteBusyV1835||ililDisplayMergeBusyV1847||st.hitomiMergeBusyV1819||st.ililMergeBusyV1847)return;
-   if(!/^zipcomic:@/i.test(String(st.oldValue||'')))throw Error('히토미 ZIP 대표작만 다중 병합할 수 있습니다.');
+   if(!owned&&selected.length===1){const x=selected[0];return merge(st,x.id,x.online?x.card:null,x.title);}
+   if(busy||imageDeleteBusyV1835||ililDisplayMergeBusyV1847||st.hitomiMergeBusyV1819||st.ililMergeBusyV1847){if(owned)throw Error('다른 ZIP 작업이 진행 중입니다.');return;}
+   if(!/^zipcomic:@/i.test(String(st.oldValue||'')))throw Error('등록된 ZIP·CBZ 대표작만 병합할 수 있습니다.');
+   if(owned&&(!ownedArchiveValueV3518(st.oldValue)||selected.some(x=>x.online||!ownedArchiveValueV3518(x.localValue)||x.localValue===st.oldValue)||new Set(selected.map(x=>x.localValue)).size!==selected.length))throw Error('보유작 ZIP·CBZ 선택이 올바르지 않습니다.');
+   if(owned&&comicScanPreviewV1023?.active)throw Error('폴더 스캔이 끝난 뒤 다시 시도하세요.');
    if(window.WebViewerZipMoveFinalizeV1813?.isPending?.(st.oldValue)||st.zipMoveBusyV1812||st.renamingV1804)throw Error('대표작의 이동·이름 변경 작업이 진행 중입니다.');
-   if(new Set(selected.map(x=>x.id)).size!==selected.length)throw Error('중복된 히토미 작품이 선택되었습니다.');
+   if(new Set(selected.map(x=>x.id)).size!==selected.length)throw Error('중복된 작품이 선택되었습니다.');
    busy=true;st.hitomiMergeBusyV1819=true;externalStatusSinkV1927=typeof st.externalStatusSinkV1927==='function'?st.externalStatusSinkV1927:null;
    let parent=null,original=null,backup=null,merged=null,replaced=false,committed=false,oldIds=null,dir=null;
    const temp=[],local=[];let mergedIds=null,keepRecovery=false;
    try{
-     update('다중 병합 시작 · 전체 신규 작품 '+selected.length+'개 다운로드/검증');
+     update(owned?'보유 ZIP '+selected.length+'개 확인 중…':'다중 병합 시작 · 전체 신규 작품 '+selected.length+'개 다운로드/검증');
+     const representative=sourceValues().find(row=>row.value===st.oldValue);
+     if(owned&&!representative)throw Error('대표 작품이 보유 목록에 없습니다.');
+     if(owned&&wtActualDeletePendingV1822.has(st.oldValue))throw Error('대표 작품의 삭제 작업이 진행 중입니다.');
      const info=await zip().findFile(st.oldValue);await perms(info.root);parent=await parentOf(info);dir=parent.dir;
-     original=await info.handle.getFile();oldIds=api()?.get?.(st.oldValue)||[];
+     original=await info.handle.getFile();
      if(!await api()?.ready)throw Error('히토미 연결번호 저장소를 사용할 수 없습니다.');
+     oldIds=api()?.get?.(st.oldValue)||[];
      const existing=new Set([...(api()?.originalIds?.(st.oldDisplay,st.oldValue)||[]),...oldIds]);
      const localUsed=new Set();const allIds=new Set(oldIds);const sources=[];
      const onlineSelected=selected.filter(x=>x.online);
      const mode=onlineSelected.length?await chooseOnlineModeV1833():'original';
      if(!mode){update('병합 선택을 취소했습니다.');return {cancelled:true};}
      for(let i=0;i<selected.length;i++){
-       const x=selected[i],id=number(x.id);if(!id||existing.has(id))throw Error('이미 대표작에 등록된 히토미 번호입니다: '+x.id);
+       const x=selected[i],id=owned?'':number(x.id);if(!owned&&(!id||existing.has(id)))throw Error('이미 대표작에 등록된 히토미 번호입니다: '+x.id);
        update('신규 '+(i+1)+'/'+selected.length+' · '+window.ComicHitomiMergeTitleV1933.shorten(x.title,40));
        let file,loc=null;
        if(x.online){
@@ -237674,17 +237968,21 @@ window.ComicHitomiMergedNameV1935=(()=>{'use strict';
          }
          allIds.add(id);
        }else{
-         loc=candidateFor(id,st.oldValue);if(!loc||localUsed.has(loc.value))throw Error('보유 작품을 중복 선택했거나 찾지 못했습니다: '+id);
-         localUsed.add(loc.value);const bInfo=await zip().findFile(loc.value);if(bInfo.root.id!==info.root.id)await perms(bInfo.root);
+         loc=owned?sourceValues().find(row=>row.value===x.localValue):candidateFor(id,st.oldValue);
+         if(!loc||localUsed.has(loc.value))throw Error('보유 작품을 중복 선택했거나 찾지 못했습니다: '+(owned?x.title:id));
+         if(owned&&(wtActualDeletePendingV1822.has(loc.value)||window.WebViewerZipMoveFinalizeV1813?.isPending?.(loc.value)))throw Error('추가 작품의 이동·삭제 작업이 진행 중입니다: '+loc.display);
+         localUsed.add(loc.value);const bInfo=await zip().findFile(loc.value);if(!owned&&bInfo.root.id!==info.root.id)await perms(bInfo.root);
          const p=await parentOf(bInfo);if(bInfo.handle.isSameEntry&&await bInfo.handle.isSameEntry(info.handle))throw Error('대표 ZIP과 병합 대상 ZIP이 같습니다.');
-         file=await bInfo.handle.getFile();local.push({info:bInfo,parent:p,file,value:loc.value});
+         if(owned)for(const earlier of local){if(bInfo.handle===earlier.info.handle||bInfo.handle.isSameEntry&&await bInfo.handle.isSameEntry(earlier.info.handle))throw Error('동일한 실제 ZIP 파일을 두 번 선택했습니다.');}
+         file=await bInfo.handle.getFile();local.push({info:bInfo,parent:p,file,value:loc.value,display:loc.display});
          for(const linked of [...(api()?.originalIds?.(loc.display,loc.value)||[]),...(api()?.get?.(loc.value)||[])])allIds.add(linked);
        }
-       sources.push({id,title:x.title,file,local:loc});
+       sources.push({id,title:owned?loc.display:x.title,file,local:loc,value:loc?.value});
      }
+     const plan=owned?await ownedBatchPlanV3518(original,sources,representative):await batchPlanV1933(original,sources,st.oldDisplay,st.oldValue);
+     if(owned)for(const linked of plan.hitomiIds||[])allIds.add(linked);
      mergedIds=[...allIds].map(number).filter(x=>x&&!api()?.originalIds?.(st.oldDisplay,st.oldValue)?.has(x));
      mergedIds=[...new Set(mergedIds)];if(mergedIds.length>100)throw Error('추가 시리즈 번호가 100개를 넘습니다.');
-     const plan=await batchPlanV1933(original,sources,st.oldDisplay,st.oldValue);
      update('전체 '+plan.newCount+'장 준비 완료 · ZIP 구성 중…');
      merged=await tempFile(dir,'batch_merged');const writer=new Writer(await merged.handle.createWritable({keepExistingData:false}));
      try{let i=0;for(const p of plan.plan){await writer.add(p.entry,p.name);i++;if(i%40===0||i===plan.plan.length)update('ZIP 작성 '+i+'/'+plan.plan.length+'항목');}await writer.finish();}
@@ -237693,12 +237991,34 @@ window.ComicHitomiMergedNameV1935=(()=>{'use strict';
      const fresh=await info.handle.getFile();if(fresh.size!==original.size||fresh.lastModified!==original.lastModified)throw Error('병합 중 대표 ZIP이 변경되었습니다.');
      for(const row of local){const f=await row.info.handle.getFile();if(f.size!==row.file.size||f.lastModified!==row.file.lastModified)throw Error('병합 중 보유 작품 ZIP이 변경되었습니다.');}
      backup=await tempFile(dir,'batch_original');await writeCopy(backup.handle,original);await compareFiles(original,await backup.handle.getFile());
+     if(owned){
+       const currentRows=new Set(sourceValues().map(r=>r.value));
+       if(!currentRows.has(st.oldValue)||local.some(r=>!currentRows.has(r.value)))throw Error('병합 중 보유 목록이 변경되었습니다.');
+       const latest=await info.handle.getFile();if(latest.size!==original.size||latest.lastModified!==original.lastModified)throw Error('백업 중 대표 ZIP이 변경되었습니다.');
+     }
      update('전체 파일 검증 완료 · 대표 ZIP에 합본 적용 중…');
      replaced=true;await writeCopy(info.handle,result);await compareFiles(result,await info.handle.getFile());
      await api().save(st.oldValue,mergedIds);committed=true;
      // Only after a validated commit may original local B archives be removed.
      const removed=[];const errors=[];
-     for(const row of local){try{await row.parent.dir.removeEntry(row.parent.name);removed.push(row.value);}catch(e){errors.push('원본 정리 실패 '+row.value+': '+String(e?.message||e));}}
+     let removeSources=!owned;
+     if(owned){
+       update('대표 ZIP 검증 완료 · 추가 원본 파일 처리 선택');
+       const names=local.map(r=>'· '+String(r.display||r.parent.name)).join('\n');
+       removeSources=await window.WVInternalDialogV1834.confirm('병합 완료 · 추가 원본 처리','병합 및 대표 ZIP 검증이 완료되었습니다.\n\n아래 추가 ZIP·CBZ 원본을 실제 디스크에서 삭제하시겠습니까?\n'+names+'\n\n추가작품의 이미지 외 파일과 개별 작품 기록은 합본으로 이전되지 않습니다.\n원본 삭제는 되돌릴 수 없습니다.',null,{accept:'원본 삭제',cancel:'원본 유지'}) === true;
+     }
+     if(removeSources)for(const row of local){
+       try{
+         if(owned){
+           await perms(row.info.root);
+           const current=await row.parent.dir.getFileHandle(row.parent.name);
+           if(current.isSameEntry&&!await current.isSameEntry(row.info.handle))throw Error('원본 파일 경로가 변경되었습니다.');
+           const f=await current.getFile();
+           if(f.size!==row.file.size||f.lastModified!==row.file.lastModified)throw Error('원본이 병합 후 변경되었습니다. 삭제하지 않습니다.');
+         }
+         await row.parent.dir.removeEntry(row.parent.name);removed.push(row.value);
+       }catch(e){errors.push('원본 정리 실패 '+row.value+': '+String(e?.message||e));}
+     }
      if(removed.length){
        try{const rows=sourceValues().filter(r=>!removed.includes(r.value));wtSetRawCached(rows.map(r=>r.display===r.value?r.value:r.display+'|'+r.value).join('\n'));await flushWebtoonListData();}
        catch(e){errors.push('보유 목록 갱신 실패: '+String(e?.message||e));}
@@ -237707,19 +238027,32 @@ window.ComicHitomiMergedNameV1935=(()=>{'use strict';
      try{zip().forgetCachedV1205(x=>String(x).includes(st.oldValue)||removed.some(v=>String(x).includes(v)));await zip().rescanExactV1085(st.oldValue);}catch(e){console.warn('[multi merge rescan]',e);}
      try{invalidateComicListQueryV1000();invalidateComicRailStructureV1318();renderWebtoonList(true);renderWtTagRail();}catch(_){}
      st.hitomiMergeIdV1819='';st.hitomiMergeOnlineV1823=false;st.hitomiMergeChoicesV1933?.clear?.();candidatesCache=null;
-     const msg='다중 병합 완료 · 신규 '+sources.length+'편 / '+plan.newCount+'장 · 총 '+plan.groups+'개 폴더'+(errors.length?'\n정리 경고: '+errors.join('\n'):'');
+     const msg=(owned?'보유 작품 병합 완료':'다중 병합 완료')+' · 추가 '+sources.length+'편 / '+plan.newCount+'장 · 총 '+plan.groups+'개 폴더'+(owned?'\n추가 원본 '+removed.length+'개 삭제 / '+(local.length-removed.length)+'개 유지':'')+(errors.length?'\n정리 경고: '+errors.join('\n'):'');
      update(msg);window.dispatchEvent(new Event('webtoonlist:changed'));
      if(dir){for(const t of [...temp,merged])if(t)try{await dir.removeEntry(t.name);}catch(e){console.warn('[Hitomi merged temp cleanup]',e);}
        if(backup){try{await dir.removeEntry(backup.name);backup=null;}catch(e){console.warn('[Hitomi merged backup cleanup]',e);}}}
-     await offerPhysicalRenameV1935(st,parent.name,plan.chapterLabels);
-     return {ok:true,message:msg,representative:st.oldValue};
+     if(!owned){await offerPhysicalRenameV1935(st,parent.name,plan.chapterLabels);return {ok:true,message:msg,representative:st.oldValue};}
+     // Source ZIP titles describe the actual selected series, even when each ZIP
+     // contains a generic 'images' folder or several existing chapter folders.
+     const displayLabels=[representative.display,...sources.map(x=>x.title)];
+     const physicalLabels=[parent.name,...local.map(x=>x.parent.name)];
+     const naming=window.ComicHitomiMergedNameV1935;
+     const sourceLabels=naming?.propose?.(parent.name,displayLabels,true)?displayLabels:physicalLabels;
+     let finalMsg=msg;
+     try{
+       const renamed=await offerPhysicalRenameV1935(st,parent.name,sourceLabels);
+       if(renamed)finalMsg+='\n파일명 변경 완료: '+renamed.newName;
+       else if(st.ownedRenameNoteV3521)finalMsg+='\n'+st.ownedRenameNoteV3521;
+     }catch(e){console.warn('[Owned merge post-commit rename]',e);finalMsg+='\n병합은 완료됐지만 파일명 변경 상태를 확인해 주세요: '+String(e?.message||e);}
+     update(finalMsg);
+     return {ok:true,message:finalMsg,representative:st.oldValue};
    }catch(e){
      console.error('[Hitomi multi merge v1933]',e);
      let note=committed?'합본 저장은 완료됐지만 후처리 상태를 확인해야 합니다.':'원본 ZIP은 변경하지 않았습니다.';
      if(replaced&&!committed&&backup){try{const restored=await backup.handle.getFile();const target=(await zip().findFile(st.oldValue)).handle;await writeCopy(target,restored);await compareFiles(restored,await target.getFile());
        if(oldIds)await api().save(st.oldValue,oldIds);note='대표 ZIP과 연결번호를 원래대로 복원했습니다.';}
-       catch(error){note='원본 자동 복원 실패: '+String(error?.message||error)+' (복원용 임시 ZIP을 보존했습니다)';keepRecovery=true;}}
-     const msg='다중 병합 중단: '+String(e?.message||e)+'\n'+note;update(msg);alert(msg);return {ok:false,error:msg};
+       catch(error){note='원본 자동 복원 실패: '+String(error?.message||error)+' (복원용 임시 ZIP을 보존했습니다: '+backup.name+')';keepRecovery=true;}}
+     const msg=(owned?'보유 작품 병합 중단: ':'다중 병합 중단: ')+String(e?.message||e)+'\n'+note;update(msg);alert(msg);return {ok:false,error:msg};
    }finally{
      if(dir){for(const t of [...temp,merged])if(t)try{await dir.removeEntry(t.name);}catch(_){};
        if(backup&&!keepRecovery)try{await dir.removeEntry(backup.name);}catch(_){};}
@@ -238262,14 +238595,15 @@ window.ComicHitomiMergedNameV1935=(()=>{'use strict';
  }
  // Keep a durable mapping between normalized folder names and source episode IDs.
  function cleanManifestV2057(oldEntries,mappings,additions){
-   const oldByFolder=new Map((oldEntries.manifestV2057||[]).map(x=>[x.folder,x]));
+   const oldByFolder=new Map();
+   for(const row of oldEntries.manifestV2057||[]){if(!oldByFolder.has(row.folder))oldByFolder.set(row.folder,[]);oldByFolder.get(row.folder).push(row);}
    const rows=[];
    for(const a of additions){
-     const old=oldByFolder.get(a.previous)||null;
-     const site=a.site||old?.site||'',id=String(a.id||old?.id||'');
-     if(/^(?:ililtoon|marumaru|toonkor|newtoki|mangadex)$/.test(site)&&/^[\w-]{1,90}$/.test(id))rows.push({folder:a.folder,site,id});
+     if(!a.isNew)for(const old of oldByFolder.get(a.previous)||[])rows.push({...old,folder:a.folder});
+     const site=a.site||'',id=String(a.id||'');
+     if(validManifestIdV3522(site,id))rows.push({folder:a.folder,site,id});
    }
-   const unique=new Map(rows.map(x=>[x.site+'|'+x.folder,x]));
+   const unique=new Map(rows.map(x=>[x.site+'|'+x.folder+'|'+x.id,x]));
    const data=JSON.stringify({version:1,chapters:[...unique.values()]});
    return storedEntryV2057(data);
  }
@@ -238398,7 +238732,7 @@ window.ComicHitomiMergedNameV1935=(()=>{'use strict';
      rank:ranked.get('new:'+g.path),source:'new'});
    if(optionV1853?.strategy==='folder-clean'||(optionV1853?.strategy==='manual'&&(oldEntries.manifestV2057||[]).length)){
      for(let i=rows.length-1;i>=0;i--)if(rows[i].name===MANIFEST_V2057)rows.splice(i,1);
-     const records=order.map(g=>({previous:g.path,folder:rename.get(g.side+':'+g.path),site:g.side==='new'?'ililtoon':'',id:g.id||''}));
+     const records=order.map(g=>({previous:g.path,folder:rename.get(g.side+':'+g.path),isNew:g.side==='new',site:g.side==='new'?'ililtoon':'',id:g.id||''}));
      const entry=cleanManifestV2057(oldEntries,null,records);
      rows.push({entry,name:MANIFEST_V2057,rank:null,source:'meta'});
    }
@@ -238626,7 +238960,7 @@ window.ComicHitomiMergedNameV1935=(()=>{'use strict';
      };
      const records=ordered.map(g=>{
        const original=g.source==='기존'?folderCleanKnownMetaV2057(oldEntries,g.folder,siteOfFolder):{site,id:g.id};
-       return {previous:g.folder,folder:rename.get(g.key),site:original?.site||'',id:original?.id||''};
+       return {previous:g.folder,folder:rename.get(g.key),isNew:g.source!=='기존',site:original?.site||'',id:original?.id||''};
      });
      const entry=cleanManifestV2057(oldEntries,null,records);
      if(seen.has(MANIFEST_V2057.toLowerCase()))throw Error('ZIP 회차 ID 목차 충돌');
@@ -238751,6 +239085,187 @@ window.ComicHitomiMergedNameV1935=(()=>{'use strict';
  window.ComicZipDeletePagesV1835={apply:deleteSelectedZipImagesV1835,isBusy:()=>imageDeleteBusyV1835};
 
  window.ComicHitomiMergeV1819={candidateFor,select,clear,choices:choicesV1933,preview:chooseOrderV1933,isBusy:()=>busy,run:(st,id,card,title)=>merge(st,id,card,title),runBatch:mergeManyV1933};
+ // v3524: reverse folder-based merges without recompressing any archive member.
+ function splitLabelV3524(folder){
+   return String(folder).replace(/^\d{4,6}[_ -]/u,'').trim();
+ }
+ function splitFilenameV3524(folder,representative,ids,occupied){
+   const raw=splitLabelV3524(folder),legacy=/^ZZZZ_병합_/u.test(raw);
+   let title=raw.replace(/^ZZZZ_병합_/u,'').trim();
+   if(legacy&&/^\d{6,8}$/u.test(title))title='회차 '+title;
+   title=title.replace(/(?:\s*\(\d{6,8}\))+\s*$/u,'').trim();
+   const physical=physicalNameV3522(representative.value);
+   const series=window.ComicHitomiMergedNameV1935?.parse?.(physical,true)||window.ComicHitomiMergedNameV1935?.parse?.(representative.display,true);
+   if(series&&/^(?:제\s*)?\d{1,4}(?:\.\d+)?\s*(?:화|회|편|권|話|장|부)?$/u.test(title))title=series.root+' '+title;
+   // The merge planner strips creator labels from chapter folders. Restore the
+   // representative prefix for recognizable series only, not unrelated titles.
+   const prefix=/^\s*(\[[^\]]{1,160}\])\s*/u.exec(physical)?.[1]||/^\s*(\[[^\]]{1,160}\])\s*/u.exec(representative.display)?.[1]||'';
+   const chapter=window.ComicHitomiMergedNameV1935?.parse?.(title,true);
+   const norm=s=>String(s||'').normalize('NFKC').toLowerCase().replace(/[\p{P}\p{S}\s]+/gu,'');
+   const baseTitle=String(physical).replace(/^\s*\[[^\]]+\]\s*/u,'').replace(/\s*\(\d{6,8}\)\s*$/u,'');
+   if(prefix&&!/^\s*\[/u.test(title)&&((series&&chapter&&norm(series.root)===norm(chapter.root))||norm(baseTitle)===norm(title)))title=prefix+' '+title;
+   title=(title||'회차').replace(/[\\/:*?"<>|\x00-\x1f\x7f]/gu,' ').replace(/\s+/gu,' ').replace(/^[. ]+|[. ]+$/gu,'')||'회차';
+   if(/^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)/iu.test(title))title='_'+title;
+   const suffix=ids.length===1?' ('+ids[0]+')':'';
+   for(let i=1;i<10000;i++){
+     const extra=i===1?'':' [분리 '+i+']';
+     let head=Array.from(title).slice(0,Math.max(1,180-extra.length-suffix.length)).join('').trimEnd().replace(/\.+$/u,'');
+     const name=head+extra+suffix+'.zip',key=name.normalize('NFC').toLocaleLowerCase('en');
+     if(!occupied.has(key)){occupied.add(key);return name;}
+   }
+   throw Error('중복되지 않는 분리 파일명을 만들 수 없습니다.');
+ }
+ const splitBusyV3524=()=>busy||imageDeleteBusyV1835||ililDisplayMergeBusyV1847;
+ const splitGuardV3524=value=>{
+   if(splitBusyV3524())throw Error('다른 ZIP 작업이 진행 중입니다.');
+   if(comicScanPreviewV1023?.active||window.__viewerComicResetInProgressV1026||window.__viewerFullResetInProgress)throw Error('스캔 또는 초기화가 끝난 뒤 다시 시도하세요.');
+   if(wtActualDeletePendingV1822.has(value)||window.WebViewerZipMoveFinalizeV1813?.isPending?.(value))throw Error('원본의 삭제·이동 작업이 진행 중입니다.');
+ };
+ async function splitPlanV3524(value){
+   splitGuardV3524(value);
+   const representative=sourceValues().find(r=>r.value===value);
+   if(!representative||!ownedArchiveValueV3518(value))throw Error('등록된 ZIP·CBZ 작품만 분리할 수 있습니다.');
+   const info=await zip().findFile(value);await perms(info.root);
+   const parent=await parentOf(info),file=await info.handle.getFile();
+   const [entries,pages]=await Promise.all([parseZip(file),zip().central(file)]);
+   const map=new Map(entries.map(e=>[e.name,e]));
+   if(map.size!==entries.length||!pages.length||pages.some(p=>!map.has(p.name))||entries.filter(e=>IMAGE.test(e.name)).length!==pages.length)throw Error('원본 이미지 목록을 안전하게 확인할 수 없습니다.');
+   const groups=new Map(),loose=[];
+   for(const p of pages){
+     if(!p.name.includes('/')){loose.push(p);continue;}
+     const folder=p.name.split('/')[0];if(!groups.has(folder))groups.set(folder,[]);groups.get(folder).push(p);
+   }
+   if(groups.size<2)throw Error('분리할 회차 폴더가 2개 이상 필요합니다. 폴더 없이 번호만 이어 붙인 합본은 자동 분리할 수 없습니다.');
+   const occupied=new Set();
+   for await(const [name] of parent.dir.entries())occupied.add(name.normalize('NFC').toLocaleLowerCase('en'));
+   const chapters=[];
+   for(const [folder,images] of groups){
+     const records=(entries.manifestV2057||[]).filter(r=>r.folder===folder);
+     const legacy=!records.length?(explicitFolderIdV3522(folder)||explicitFolderIdV3522(splitLabelV3524(folder))):'';
+     const manifest=records.length?records:legacy?[{folder,site:'hitomi',id:legacy}]:[];
+     const ids=[...new Set(manifest.filter(r=>r.site==='hitomi').map(r=>r.id))];
+     const name=splitFilenameV3524(folder,representative,ids,occupied);
+     const plan=entries.filter(e=>e.name.startsWith(folder+'/')).map(entry=>({entry,name:entry.name}));
+     if(manifest.length){const entry=storedEntryV2057(JSON.stringify({version:1,chapters:manifest}));plan.push({entry,name:entry.name});}
+     chapters.push({folder,name,ids,count:images.length,order:images.map(p=>p.name),plan});
+   }
+   const outside=entries.filter(e=>e.name!==MANIFEST_V2057&&(!e.name.includes('/')||!groups.has(e.name.split('/')[0])));
+   let unmapped=(entries.manifestV2057||[]).some(r=>!groups.has(r.folder));
+   const sourceManifest=map.get(MANIFEST_V2057);
+   if(sourceManifest){
+     const at=await compressedOffset(sourceManifest);
+     const raw=JSON.parse(new TextDecoder().decode(await file.slice(at,at+sourceManifest.packed).arrayBuffer()));
+     if(raw.chapters.length!==(entries.manifestV2057||[]).length)unmapped=true;
+   }
+   // Root-level files and orphaned metadata cannot be assigned to a chapter.
+   return {value,representative,info,parent,file,chapters,loose:loose.length,canDelete:outside.length===0&&!unmapped,extra:outside.length};
+ }
+ function splitRefreshV3524(){
+   candidatesCache=null;
+   try{invalidateComicListQueryV1000();invalidateComicRailStructureV1318();renderWebtoonList(true);renderWtTagRail();}catch(e){console.warn('[split refresh]',e);}
+   window.dispatchEvent(new Event('webtoonlist:changed'));
+ }
+ async function splitRegisterV3524(outputs,removeValue=''){
+   const rows=sourceValues().filter(r=>r.value!==removeValue),values=new Set(rows.map(r=>r.value));
+   for(const o of outputs)if(!values.has(o.value)){rows.push({display:o.name.replace(/\.zip$/iu,''),value:o.value});values.add(o.value);}
+   wtSetRawCached(rows.map(r=>r.display===r.value?r.value:r.display+'|'+r.value).join('\n'));
+   await flushWebtoonListData();
+   const check=new Set(sourceValues().map(r=>r.value));
+   if(outputs.some(o=>!check.has(o.value))||(removeValue&&check.has(removeValue)))throw Error('보유 목록 갱신을 확인하지 못했습니다.');
+ }
+ async function splitRunV3524(preview,selected,progress){
+   splitGuardV3524(preview.value);
+   const choices=new Set(selected);
+   const chapters=preview.chapters.filter(c=>choices.has(c.folder));
+   if(!chapters.length||chapters.length!==choices.size)throw Error('회차 선택을 다시 확인하세요.');
+   busy=true;
+   const {info,parent,file,value}=preview,dir=parent.dir,temps=[],outputs=[],warnings=[];
+   let registered=false,removed=false;
+   const say=msg=>{try{progress(msg);}catch(_){}};
+   const fresh=async()=>{
+     const h=await dir.getFileHandle(parent.name);
+     if(h.isSameEntry&&!await h.isSameEntry(info.handle))throw Error('원본 파일 위치가 변경되었습니다.');
+     const now=await h.getFile();
+     if(now.size!==file.size||now.lastModified!==file.lastModified)throw Error('원본 합본이 변경되었습니다. 다시 분리를 시작하세요.');
+   };
+   try{
+     await perms(info.root);await fresh();
+     if(!sourceValues().some(r=>r.value===value))throw Error('원본 작품이 보유 목록에서 사라졌습니다.');
+     const used=new Set();for await(const [name] of dir.entries())used.add(name.normalize('NFC').toLowerCase());
+     for(const c of chapters)if(used.has(c.name.normalize('NFC').toLowerCase()))throw Error('분리 파일명이 이미 존재합니다. 메뉴를 다시 열어 주세요: '+c.name);
+     // Verify every temporary archive before creating any visible output.
+     for(const [i,c] of chapters.entries()){
+       say('회차 ZIP 생성 및 검증 '+(i+1)+' / '+chapters.length+'\n'+c.name);
+       const t=await tempFile(dir,'split3524');temps.push(t);
+       const writer=new Writer(await t.handle.createWritable({keepExistingData:false}));
+       try{for(const p of c.plan)await writer.add(p.entry,p.name);await writer.finish();}catch(e){await writer.abort();throw e;}
+       const result=await t.handle.getFile();await verifyArchive(result,c.plan);
+       const sourceOrder=c.order;
+       // Reader order is unchanged because chapter-relative names remain unchanged.
+       const resultOrder=(await zip().central(result)).map(p=>p.name);
+       if(resultOrder.length!==sourceOrder.length||resultOrder.some((name,i)=>name!==sourceOrder[i]))throw Error('분리된 회차 이미지 순서가 일치하지 않습니다.');
+     }
+     await fresh();
+     for(const [i,c] of chapters.entries()){
+       say('검증된 ZIP 저장 '+(i+1)+' / '+chapters.length+'\n'+c.name);
+       try{await dir.getFileHandle(c.name);throw Error('파일명이 이미 존재합니다: '+c.name);}catch(e){if(e.name!=='NotFoundError')throw e;}
+       const h=await dir.getFileHandle(c.name,{create:true});
+       // No overwrite of a nonempty file created by another process.
+       if((await h.getFile()).size!==0)throw Error('동일한 파일이 생성되었습니다: '+c.name);
+       const rel=[...info.rel.split('/').slice(0,-1),c.name].join('/');
+       const out={name:c.name,value:zip().asValue(zip().parse(value).rootId,rel),handle:h,verified:false,ids:c.ids};
+       outputs.push(out);
+       const result=await temps[i].handle.getFile();
+       await writeCopy(h,result);await compareFiles(result,await h.getFile());
+       out.verified=true;
+     }
+     await splitRegisterV3524(outputs);registered=true;
+     for(const o of outputs){
+       try{
+         if(o.ids.length&&api()&&await api().ready){
+           const original=new Set(api().originalIds(o.name,o.value));
+           await api().save(o.value,o.ids.filter(id=>!original.has(id)));
+         }
+         await zip().rescanExactV1085(o.value);
+       }catch(e){warnings.push(o.name+' · 목록 정보/표지 확인 필요: '+String(e?.message||e));}
+     }
+     splitRefreshV3524();
+     if(chapters.length===preview.chapters.length&&preview.canDelete&&!warnings.length){
+       say('전체 회차 저장 및 검증 완료 · 합본 유지 여부 선택');
+       const remove=await window.WVInternalDialogV1834.confirm('병합 분리 완료 · 원본 합본 처리',
+         '모든 회차를 개별 ZIP으로 저장하고 검증했습니다.\n\n원본 합본을 실제 디스크에서 삭제할까요?\n'+parent.name+'\n\n삭제하면 합본의 평점·열람 기록은 복원되지 않습니다.',null,{accept:'합본 삭제',cancel:'합본 유지'});
+       if(remove===true){
+         try{
+           await fresh();
+           for(const [i,o] of outputs.entries())await compareFiles(await temps[i].handle.getFile(),await (await dir.getFileHandle(o.name)).getFile());
+           if(outputs.some(o=>!sourceValues().some(r=>r.value===o.value)))throw Error('분리된 작품이 보유 목록에 없습니다.');
+           await dir.removeEntry(parent.name);removed=true;
+           await splitRegisterV3524(outputs,value);
+           await api()?.save?.(value,[]);await window.ComicCleanupV1205?.purge?.({values:[value]});
+           zip().forgetCachedV1205(x=>String(x).includes(value));splitRefreshV3524();
+         }catch(e){warnings.push('합본 정리 상태 확인 필요: '+String(e?.message||e));}
+       }
+     }
+     return {ok:true,message:'병합 분리 완료 · '+outputs.length+'개 ZIP / '+chapters.reduce((n,c)=>n+c.count,0)+'장\n원본 합본 '+(removed?'삭제':'유지')+(preview.extra?' · 회차 밖 파일은 합본에 보존':'')+(warnings.length?'\n'+warnings.join('\n'):'')};
+   }catch(e){
+     // Never remove a verified result (or the source) on any error. Register
+     // completed outputs even if a later output failed, so they remain usable.
+     const good=outputs.filter(o=>o.verified);
+     if(good.length&&!registered)try{await splitRegisterV3524(good);splitRefreshV3524();}catch(err){warnings.push('보유 목록에 추가하려면 폴더를 재스캔하세요.');}
+     for(const o of outputs.filter(o=>!o.verified))warnings.push('미검증 파일이 남았을 수 있습니다: '+o.name+' (직접 확인)');
+     return {ok:false,message:'병합 분리 중단: '+String(e?.message||e)+'\n원본 합본 유지 · 검증 완료 ZIP '+good.length+'개'+(warnings.length?'\n'+warnings.join('\n'):'')};
+   }finally{
+     for(const t of temps)try{await dir.removeEntry(t.name);}catch(e){console.warn('[split temp cleanup]',e);}
+     busy=false;
+   }
+ }
+ window.WvOwnedSplitV3524={prepare:splitPlanV3524,run:splitRunV3524,isBusy:splitBusyV3524};
+ window.WvOwnedMergeV3518={eligible:ownedArchiveValueV3518,isBusy:()=>busy||imageDeleteBusyV1835||ililDisplayMergeBusyV1847,
+   rows:()=>sourceValues().filter(r=>ownedArchiveValueV3518(r.value)),
+   restoreManifestIdsV3522,
+   prepare:async value=>{if(!ownedArchiveValueV3518(value))throw Error('등록 ZIP·CBZ만 지원합니다.');return (await zip().findFile(value)).root;},
+   preview:(st,selected)=>chooseOrderV1933(st,selected),
+   run:(st,selected)=>mergeManyV1933(st,selected)};
 })();
 
 </script>
@@ -240064,7 +240579,7 @@ window.ComicExternalOwnedCompareV2055=(()=>{'use strict';
    if(sec.hidden)return;
    get('wtIlilMergeQueryV1847').value=safeTitle(st);get('wtIlilMergeChaptersBoxV1847').hidden=true;renderWorks();renderChapters();
    status(window.WebViewerLegacyDevSitesV2030.enabled()?'6개 사이트 제목 검색 · 5개 사이트 회차 병합 / 히토미 작품 병합':'4개 사이트 제목 검색 · 3개 사이트 회차 병합 / 히토미 작품 병합');
-   void refreshFolderFixV1851(st);
+   if(st.externalSearchOnlyV3537)get('wtIlilMergeFixFoldersV1851').hidden=true;else void refreshFolderFixV1851(st);
  }
  async function prepareExternalWorkV1942(site,raw){
    if(!activeSt||!get('wtIlilDisplayMergeV1847')||get('wtIlilDisplayMergeV1847').hidden)throw Error('병합할 보유 ZIP이 선택되지 않았습니다.');
@@ -240659,7 +241174,7 @@ window.ComicExternalOwnedCompareV2055=(()=>{'use strict';
      const token=encodeURIComponent('hitomi-integrity|'+row.path);
      const value=row.dir?'fsdir:downloaded-integrity-'+token:'zipcomic:@downloaded-integrity/'+token;
      display=modal;if(display)display.style.display='none';
-     await api.openLightbox(value,{value,file,pages,savedDownloadV1651:true,startAtFirst:true});
+     await api.openLightbox(value,{value,file,pages,savedDownloadV1651:true,startAtFirst:true,readerTitleV3540:row.actualHandle?.name});
      if(!document.getElementById('comicZipLightboxV984'))throw Error('뷰어가 열리지 않았습니다');
      const observer=new MutationObserver(()=>{
        if(document.getElementById('comicZipLightboxV984'))return;
@@ -241315,13 +241830,15 @@ body.hide-ratings #wtList .comicOwnedRatingHostV2076 {display:none!important;}
     const items=[
       ['fsComicForceScanV1010','스캔','등록된 폴더의 새 파일·변경 파일 검사'],
       ['comicZipChapterConfigV1177','묶음','자동·수동·폴더 전체 묶음 설정'],
-      ['comicChapterBulkButtonV1207','회차','ZIP·이미지폴더의 회차 인덱스 검사']
+      ['comicChapterBulkButtonV1207','회차','ZIP·이미지폴더의 회차 인덱스 검사'],
+      ['comicDuplicateScanV3525','중복탐색','중복&시리즈 후보군의 실제 이미지 비교 및 결과 확인']
     ];
     const entries=items.map(([id,label,description])=>{
       const button=document.createElement('button');button.type='button';
       const strong=document.createElement('span');strong.textContent=label;const sub=document.createElement('small');sub.textContent=description;
       button.append(strong,sub);menu.append(button);
       button.addEventListener('click',()=>{
+        if(id==='comicDuplicateScanV3525'){close(menu,scanTrigger);window.WvComicDuplicateScanV3525?.open();return;}
         const native=document.getElementById(id);
         if(!native||native.disabled)return;
         close(menu,scanTrigger);native.click();
@@ -241375,7 +241892,7 @@ body.hide-ratings #wtList .comicOwnedRatingHostV2076 {display:none!important;}
       event.preventDefault();event.stopPropagation();
       if(menu.dataset.open==='true'){close(menu,scanTrigger);return;}
       close(search,searchTrigger);
-      for(const {id,button} of entries){const native=document.getElementById(id);button.disabled=!native||native.disabled;}
+      for(const {id,button} of entries){const native=document.getElementById(id);button.disabled=id==='comicDuplicateScanV3525'?!window.WvComicDuplicateScanV3525:!native||native.disabled;}
       position(menu,scanTrigger);
       entries.find(x=>!x.button.disabled)?.button.focus({preventScroll:true});
     });
@@ -282576,7 +283093,7 @@ function init(){
        const pressed=id==='ratingToggleWt'?!document.body.classList.contains('hide-ratings'):(source.getAttribute('aria-pressed')==='true'||source.getAttribute('aria-expanded')==='true'||source.getAttribute('aria-selected')==='true'||['active','on','selected','is-active','is-on'].some(c=>source.classList.contains(c)));
        const news=id==='viewerLatestVersionBtnWt'?messages:[];
        return {b,id,hidden,disabled,pressed,news:news.length>0,title:news.length?news.join(' / ')+' · 클릭하여 업데이트 확인':source.title||label,status:source.dataset.permissionState||source.dataset.imageFolderState||'',text:(id==='httpsBypassControlV1943'||id==='videoImageFolderConnectV953'||id==='viewerLatestVersionBtnWt'&&disabled)?source.textContent.trim():label};});
-     return {items,versionText:(build?.textContent||'버전 4.1(빌드'+(window.viewerCurrentHtmlBuildV789||3515)+')').replace(/\s*모드\s*:\s*$/,'').trim(),versionTitle:build?.title||''};
+     return {items,versionText:(build?.textContent||'버전 4.1(빌드'+(window.viewerCurrentHtmlBuildV789||3541)+')').replace(/\s*모드\s*:\s*$/,'').trim(),versionTitle:build?.title||''};
    });
    gearPhaseV3396('writeMenu',()=>{putPropV3396(version,'textContent',snapshot.versionText);putPropV3396(version,'title',snapshot.versionTitle);syncChoices();
      for(const v of snapshot.items){const {b}=v;putPropV3396(b,'hidden',v.hidden);if(v.hidden)continue;putPropV3396(b,'disabled',v.disabled);putPropV3396(b,'title',v.title);toggleV3396(b,'active',v.pressed);if(v.id==='ratingToggleWt')putAttrV3396(b,'aria-pressed',String(v.pressed));toggleV3396(b,'wvCommonNewV3279',v.news);putAttrV3396(b,'data-status',v.status);putPropV3396(b,'textContent',v.text);}
@@ -283804,12 +284321,92 @@ html body #wtLayer[data-wv-ui-modern-v3320]:not([data-wv-css-shelf-v2623]):is([d
     if(erase&&!erase.disabled){if(panel.childElementCount)panel.appendChild(document.createElement('hr'));add(erase.title||'기록 삭제',erase,true);}
   }else{
   add('작품 정보 수정',wrap.querySelector(':scope > .wtThumbBtn > .wtThumbCap'));
+  if(split&&wrap.classList.contains('wtThumbItem')&&wrap.dataset.wtValue){
+    const cap=wrap.querySelector(':scope > .wtThumbBtn > .wtThumbCap');
+    if(cap){const b=document.createElement('button');b.type='button';b.setAttribute('role','menuitem');b.textContent='이름 변경';
+      b.onclick=e=>{e.preventDefault();e.stopPropagation();const valid=card===wrap&&wrap.isConnected;close();if(!valid||__wtDisplayEditState)return;
+        openWtDisplayEditDialog(String(cap.dataset.display||wrap.dataset.display||'').trim(),String(wrap.dataset.wtValue),cap);
+        if(__wtDisplayEditState)document.getElementById('wtDisplayEditPanel')?.classList.add('wtRenameOnlyV3533');
+      };panel.appendChild(b);}
+  }
+
+  if(wrap.classList.contains('wtThumbItem')&&wrap.dataset.wtValue){
+    const cap=wrap.querySelector(':scope > .wtThumbBtn > .wtThumbCap');
+    if(cap){
+      const b=document.createElement('button');b.type='button';b.setAttribute('role','menuitem');b.textContent='태그 편집';
+      b.onclick=e=>{e.preventDefault();e.stopPropagation();const valid=card===wrap&&wrap.isConnected&&cap.isConnected;close();if(!valid||__wtDisplayEditState)return;
+        openWtDisplayEditDialog(String(cap.dataset.display||wrap.dataset.display||'').trim(),String(wrap.dataset.wtValue),cap,null,true);
+      };panel.appendChild(b);
+      const external=document.createElement('button');external.type='button';external.setAttribute('role','menuitem');external.textContent='외부검색';external.setAttribute('data-wv-local-required-v3537','');external.title='로컬호스트 서버 연결이 필요한 기능입니다.';
+      external.onclick=e=>{e.preventDefault();e.stopPropagation();const valid=card===wrap&&wrap.isConnected&&cap.isConnected;const display=String(cap.dataset.display||wrap.dataset.display||'').trim(),value=String(wrap.dataset.wtValue);close();if(!valid||__wtDisplayEditState)return;
+        void openWtExternalSearchV3537(display,value,cap);
+      };panel.appendChild(external);
+    }
+  }
+
+  if(split&&wrap.classList.contains('wtThumbItem')&&/^zipcomic:@[^/]+\//i.test(String(wrap.dataset.wtValue||''))){
+    const b=document.createElement('button');b.type='button';b.setAttribute('role','menuitem');b.textContent='작품 이동';
+    b.onclick=e=>{e.preventDefault();e.stopPropagation();const valid=card===wrap&&wrap.isConnected;const cap=wrap.querySelector(':scope > .wtThumbBtn > .wtThumbCap');const value=String(wrap.dataset.wtValue||'');close();if(!valid)return;
+      const layer=document.getElementById('wtDisplayEditLayer'),panel=document.getElementById('wtDisplayEditPanel');
+      if(!layer||!panel||!document.getElementById('wtDisplayEditInput'))return;
+      if(__wtDisplayEditState)return;
+      ensureWtDisplayEditUiV2609();ensureWtDisplayPathUiV2609();
+      __wtDisplayEditState={oldDisplay:String(cap?.dataset.display||wrap.dataset.display||'').trim(),oldValue:value,capEl:cap,afterSave:null};
+      document.getElementById('wtDisplayEditInput').value=__wtDisplayEditState.oldDisplay;
+      panel.classList.remove('wtDisplayExternalMergeV1942','wtDisplaySearchHitomiV1932','wtDisplaySearchGeneralV1932','wtHitomiSearchExpandedV1799','wtDisplayGeneralHasResultsV1939');panel.classList.add('wtMoveOnlyV3531');
+      layer.style.display='block';fitWtDisplayViewportV3379();window.visualViewport?.addEventListener('resize',fitWtDisplayViewportV3379);window.visualViewport?.addEventListener('scroll',fitWtDisplayViewportV3379);window.addEventListener('resize',fitWtDisplayViewportV3379);panel.scrollTop=0;
+      renderDisplayPathReplaceUI();document.getElementById('wtZipMoveTargetV1811')?.focus();
+    };panel.appendChild(b);
+  }
+
   add('작품 매칭',find('.comicOwnedCaptionMatchV1587'));
+  if(split&&window.WvOwnedMergeV3518?.eligible(wrap.dataset.wtValue)){
+    const mergeBtn=document.createElement('button');mergeBtn.type='button';mergeBtn.setAttribute('role','menuitem');mergeBtn.textContent='보유 작품 병합';
+    mergeBtn.onclick=e=>{e.preventDefault();e.stopPropagation();const valid=card===wrap&&wrap.isConnected;const value=wrap.dataset.wtValue;close();if(valid)void window.WvOwnedMergeUiV3518?.open(value);};panel.appendChild(mergeBtn);
+    const splitBtn=document.createElement('button');splitBtn.type='button';splitBtn.setAttribute('role','menuitem');splitBtn.textContent='병합 분리';
+    splitBtn.onclick=e=>{e.preventDefault();e.stopPropagation();const valid=card===wrap&&wrap.isConnected;const value=wrap.dataset.wtValue;close();if(valid)void window.WvOwnedMergeUiV3518?.openSplit(value);};panel.appendChild(splitBtn);
+  }
+  if(split&&wrap.classList.contains('wtThumbItem')&&wrap.dataset.wtValue){
+    const value=String(wrap.dataset.wtValue), on=isWtBookmarked(value);
+    const b=document.createElement('button');b.type='button';b.setAttribute('role','menuitem');
+    const heart=document.createElement('span');heart.textContent=on?'♡':'♥';heart.setAttribute('aria-hidden','true');heart.style.cssText='font-size:1.15em;line-height:1;flex:none;'+(on?'':'color:#ef4444;');
+    b.append(heart,document.createTextNode(on?'즐겨찾기 해제':'즐겨찾기 추가'));
+    b.style.display='flex';b.style.alignItems='center';
+    b.onclick=e=>{e.preventDefault();e.stopPropagation();const valid=card===wrap&&wrap.isConnected;const target=find('.wtThumbBookmarkBtn');close();if(!valid||isWtBookmarked(value)!==on)return;if(target&&!target.disabled)target.click();else toggleWtBookmark(value);};
+    panel.appendChild(b);
+  }
+
+  if(split&&wrap.classList.contains('wtThumbItem')){
+    // Read the current caption metadata (updated after title edits), not hidden visual chips.
+    const display=wrap.querySelector(':scope > .wtThumbBtn > .wtThumbCap')?.dataset.display ?? wrap.dataset.display ?? '';
+    const parts=getComicCreatorPartsV1022(display);
+    const hitomi=isOwnedHitomiCaptionV1793(display);
+    const validName=value=>{const name=String(value||'').trim();return name&&!/^(?:미정|미상|없음|unknown|n\/a|-)$/iu.test(name)?name:'';};
+    const addCreatorAction=(label,action,localRequired=false)=>{
+      const b=document.createElement('button');b.type='button';b.setAttribute('role','menuitem');b.textContent=label;
+      if(localRequired){b.setAttribute('data-wv-local-required-v3537','');b.title='로컬호스트 서버 연결이 필요한 기능입니다.';}
+      b.onclick=e=>{e.preventDefault();e.stopPropagation();const valid=card===wrap&&wrap.isConnected;close();if(valid)action();};
+      panel.appendChild(b);
+    };
+    for(const [kind,label] of [['author','작가'],['group','그룹']]){
+      const name=validName(parts?.[kind]);if(!name)continue;
+      panel.appendChild(document.createElement('hr'));
+      const heading=document.createElement('div');heading.className='wvComicCreatorMenuHeadingV3517';heading.setAttribute('role','presentation');heading.textContent=label+' · '+toWtAuthorTitleCase(name);panel.appendChild(heading);
+      addCreatorAction(label+' 내 보유 검색',()=>runComicOwnedCreatorSearchV3517(options=>selectOnlyOrToggleWtRailKey(kind+':'+comicCreatorNormV1022(name),{...options,forceSelectCreatorV3517:true})));
+      if(hitomi)addCreatorAction(label+' 히토미 검색',()=>void openComicCreatorExternalSearchV3539(kind,name),true);
+    }
+  }
   const seriesApiV3454=window.ComicZipChaptersV1177?.customV3454,valueV3454=String(wrap.dataset.wtValue||'');
   const seriesActionV3454=seriesApiV3454?.action(valueV3454);
   if(seriesActionV3454){const b=document.createElement('button');b.type='button';b.setAttribute('role','menuitem');b.textContent=seriesActionV3454==='ungroup'?'사용자 묶음 해제':'유사 작품 묶기';b.onclick=e=>{e.preventDefault();e.stopPropagation();const valid=card===wrap&&wrap.isConnected;close();if(valid)seriesActionV3454==='ungroup'?seriesApiV3454.ungroup(valueV3454):seriesApiV3454.open(valueV3454);};panel.appendChild(b);}
   if(document.body.classList.contains('comicOwnedTranslateEnabledV1838'))add('번역 저장',find('.comicOwnedCaptionTranslateV1836'));
-  if(!document.body.classList.contains('hide-dels')){const del=find('.wtThumbDel'),actual=find('.comicOwnedActualDeleteV1822');if((del&&del.style.display!=='none')||actual){panel.appendChild(document.createElement('hr'));if(del&&del.style.display!=='none')add('목록에서 삭제',del,true);if(actual)add('실제 파일 삭제',actual,true);}}
+  // v3530: UI 2.0 management popup exposes physical deletion independently of hidden poster delete icons.
+  {const del=find('.wtThumbDel'),actual=find('.comicOwnedActualDeleteV1822');
+   const showLegacy=!document.body.classList.contains('hide-dels');
+   const showList=showLegacy&&del&&del.style.display!=='none';
+   const showActual=actual&&(showLegacy||(split&&wrap.classList.contains('wtThumbItem')));
+   if(showList||showActual){panel.appendChild(document.createElement('hr'));if(showList)add('목록에서 삭제',del,true);if(showActual)add(split?'만화 삭제 (실제 파일)':'실제 파일 삭제',actual,true);}}
+
   }
   if(!panel.childElementCount){close();return;}
   panel.hidden=false;btn.setAttribute('aria-expanded','true');
@@ -283865,7 +284462,10 @@ html body #wtLayer[data-wv-ui-modern-v3320]:not([data-wv-css-shelf-v2623]):is([d
    if(c.video)try{stopVideoHoverPreview();}catch(_){}
    if(anchor===c.trigger)close();else open(c.trigger,true);
  },true);
- window.WvPosterSplitMenuV3513={videoTap(root,t){const c=hit(t,0);return !!(c?.video&&c.root===root);}};
+ window.WvPosterSplitMenuV3513={
+   videoTap(root,t){const c=hit(t,0);return !!(c?.video&&c.root===root);},
+   creatorMenuV3517(t){const c=context(t);if(!c||c.video||!c.caption?.contains(t))return false;closeComicOwnedCreatorMenuV1793();open(c.trigger,true);return true;}
+ };
  document.addEventListener('click',e=>{const btn=e.target.closest?.('.wvComicCardMoreV3343');if(btn){e.preventDefault();e.stopPropagation();open(btn,!!context(btn));return;}if(anchor&&!menu?.contains(e.target))close();},true);
  document.addEventListener('keydown',e=>{if(e.key!=='ContextMenu'&&!(e.key==='F10'&&e.shiftKey))return;const c=context(e.target);if(!c||e.target!==c.root&&e.target!==c.trigger)return;e.preventDefault();e.stopImmediatePropagation();open(c.trigger,true);},true);
  document.addEventListener('fullscreenchange',()=>close());
@@ -285843,3 +286443,729 @@ html body #wtLayer[data-wv-ui-modern-v3320] #wtList:not(:is(.wtShelfThemeOnV1217
   #wvModernGearV3320.wvModernUpdateV3320.wvGearPulseV3514::after{animation:none!important;}
 }
 </style>
+
+<style id="wvComicCreatorMenuV3517">
+#wvComicCardMenuV3343.wvComicMenuLargeV3515{overscroll-behavior:contain;touch-action:pan-y;}
+#wvComicCardMenuV3343.wvComicMenuLargeV3515 .wvComicCreatorMenuHeadingV3517{font-size:15px;line-height:21px;font-weight:700;padding:4px 14px;color:var(--text);opacity:.8;white-space:normal;overflow-wrap:anywhere;}
+</style>
+
+<style id="wvOwnedMergeUiStyleV3518">
+#wvOwnedMergeDialogV3518{box-sizing:border-box;width:min(660px,calc(100vw - 24px));max-height:calc(100dvh - 24px);border:1px solid #6386a9;border-radius:12px;background:#182638;color:#edf4fb;padding:16px;font:15px/1.5 var(--webviewer-ui-font-v1545,sans-serif);overflow:auto;}
+#wvOwnedMergeDialogV3518::backdrop,.wvOwnedMergeOrderV3518::backdrop{background:#000b;}
+#wvOwnedMergeDialogV3518 h2{font-size:20px;margin:0 0 8px;}
+#wvOwnedMergeDialogV3518 p{margin:6px 0;overflow-wrap:anywhere;}
+#wvOwnedMergeDialogV3518 input[type=search]{width:100%;box-sizing:border-box;min-height:44px;border:1px solid #7193b0;border-radius:6px;padding:8px 10px;margin:8px 0;background:#101d2c;color:#fff;font:inherit;}
+#wvOwnedMergeDialogV3518 .wvOwnedMergeRowsV3518{max-height:min(46dvh,450px);overflow:auto;overscroll-behavior:contain;border:1px solid #49627b;border-radius:7px;}
+#wvOwnedMergeDialogV3518 label{display:flex;align-items:center;gap:10px;min-height:46px;padding:6px 9px;box-sizing:border-box;border-bottom:1px solid #3a5068;overflow-wrap:anywhere;cursor:pointer;}
+#wvOwnedMergeDialogV3518 .wvOwnedMergeGroupV3519{padding:7px 10px;font-size:13px;font-weight:700;background:#7193b01c;border-bottom:1px solid #7193b055;}
+#wvOwnedMergeDialogV3518 input[type=checkbox]{flex:none;width:20px;height:20px;accent-color:#498bce;}
+#wvOwnedMergeDialogV3518 button,.wvOwnedMergeOrderV3518 button{min-height:44px;padding:8px 12px;border:1px solid #7193b0;border-radius:6px;background:#254963;color:#fff;font:inherit;cursor:pointer;}
+#wvOwnedMergeDialogV3518 button:disabled{opacity:.5;cursor:default;}
+#wvOwnedMergeDialogV3518 .wvOwnedMergeActionsV3518{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:12px;}
+#wvOwnedMergeDialogV3518 .wvOwnedMergePrimaryV3518{background:#2366a5;}
+#wvOwnedMergeDialogV3518 .wvOwnedMergeStatusV3518{white-space:pre-wrap;overflow-wrap:anywhere;}
+html[data-wv-base-theme-v3290="white"] #wvOwnedMergeDialogV3518{background:#fff;color:#27374b;border-color:#a7b6c6;}
+html[data-wv-base-theme-v3290="white"] #wvOwnedMergeDialogV3518 input[type=search]{background:#f2f5fa;color:#27374b;}
+html[data-wv-base-theme-v3290="white"] #wvOwnedMergeDialogV3518 label{border-color:#dbe2ec;}
+</style>
+<script id="wvOwnedMergeUiScriptV3518">
+(()=>{'use strict';
+ let opening=false;
+ const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
+ const button=(text,fn,primary=false)=>{const b=el('button',text);b.type='button';b.onclick=fn;if(primary)b.className='wvOwnedMergePrimaryV3518';return b;};
+ function dialog(title){
+   const d=el('dialog');d.id='wvOwnedMergeDialogV3518';d.setAttribute('aria-label',title);d.append(el('h2',title));document.body.append(d);return d;
+ }
+ // v3519: rank only library metadata, never open ZIPs or load covers.
+ const compactV3519=s=>s.replace(/[\p{P}\p{S}\s]+/gu,'');
+ function titleKeysV3519(row){
+   const shared=window.ComicExternalChapterMergeV1942;
+   if(!shared?.cleanTitleV3519)return [];
+   let file='';try{file=decodeURIComponent(String(row.value||'').split('/').slice(1).join('/')).split(/[\\/]/).pop();}catch(_){}
+   const keys=new Map();
+   for(const raw of [row.display,file]){
+     let title=shared.cleanTitleV3519(String(raw||'').replace(/\.(?:zip|cbz)\s*$/iu,''));
+     // Additional explicit episode labels, after removing bracketed creator/ID labels.
+     title=title.replace(/(?:\s*(?:제|第)\s*)?\d{1,4}(?:\.\d+)?(?:\s*[~–～-]\s*\d{1,4})?\s*(?:회차|화|話|회|편|권|부)\s*$/iu,'').trim()
+       .replace(/(?:\s+|^)(?:episode|ep|part|vol(?:ume)?|chapter|ch)\.?\s*\d{1,4}(?:\.\d+)?\s*$/iu,'').trim()
+       .replace(/\s+(?:합본|완결|번역판|번역|풀버전|상편|중편|하편|전편|후편|상|중|하)\s*$/u,'').trim();
+     const full=compactV3519(title);if(!full||full.length>200||!/[\p{L}]/u.test(full))continue;
+     keys.set(full,{title,compact:full,loose:false});
+     // Separated bare chapter numbers are ambiguous: use only as a weaker
+     // series hint, and never strip numbers embedded inside a work title.
+     const base=title.replace(/\s+\d{1,3}(?:\s*[~–～-]\s*\d{1,3})?\s*$/u,'').trim(),k=compactV3519(base);
+     if(k!==full&&k.length>=4&&!keys.has(k))keys.set(k,{title:base,compact:k,loose:true});
+   }
+   return [...keys.values()];
+ }
+ // Bounded Levenshtein: only compare near-length titles with a shared
+ // character pair; avoid expensive all-pairs or archive reads.
+ function distanceV3519(a,b,limit){
+   if(Math.abs(a.length-b.length)>limit)return limit+1;
+   let prev=Array.from({length:b.length+1},(_,i)=>i),cur=new Array(b.length+1);
+   for(let i=1;i<=a.length;i++){
+     cur[0]=i;let min=i;
+     for(let j=1;j<=b.length;j++){cur[j]=Math.min(prev[j]+1,cur[j-1]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1));min=Math.min(min,cur[j]);}
+     if(min>limit)return limit+1;[prev,cur]=[cur,prev];
+   }return prev[b.length];
+ }
+ // v3532: existing author/group metadata is the secondary recommendation tier.
+ function creatorKeysV3532(row){
+   const p=getComicCreatorPartsV1022(String(row?.display||''));
+   const key=value=>{
+     const raw=String(value||'').normalize('NFKC').trim();
+     const normalized=comicCreatorNormV1022(raw);
+     const compact=normalized.replace(/[\s\p{P}\p{S}]+/gu,'');
+     return !compact||/^(?:미정|미상|없음|모름|불명|미등록|미분류|작가미정|작가미상|그룹미정|그룹미상|unknown|undefined|null|none|na|notavailable)$/iu.test(compact)?'':normalized;
+   };
+   return {author:key(p?.author),group:key(p?.group)};
+ }
+ function recommendV3519(rows,representative){
+   const shared=window.ComicExternalChapterMergeV1942,ref=titleKeysV3519(representative);
+   const creator=creatorKeysV3532(representative),canRankTitle=!!shared?.rankTitleV3519&&ref.length>0;
+   const grams=new Map(ref.map(r=>[r.compact,Array.from({length:r.compact.length-1},(_,i)=>r.compact.slice(i,i+2))]));
+   const refs=ref.map(r=>({...r,words:r.title.split(/\s+/).filter(w=>w.length>1)}));
+   const strong=[],sameCreator=[],rest=[];
+   function score(a,b){
+     const x=a.compact,y=b.compact,short=Math.min(x.length,y.length),long=Math.max(x.length,y.length);
+     if(x===y)return a.loose||b.loose?88:100;
+     if(short<4)return 0;
+     // Original external title match, constrained to substantial title overlap.
+     const legacy=shared.rankTitleV3519(a.title,b.title,a.words);
+     let n=0;
+     if((x.includes(y)||y.includes(x))&&short/long>=.55)n=Math.max(76,Math.min(85,legacy));
+     if(legacy>=70&&a.words.length>=2&&a.words.filter(w=>b.title.includes(w)).length/a.words.length>=.8&&short/long>=.65)n=Math.max(n,72);
+     const limit=long>=7&&long<10?1:Math.floor(long*.10);
+     if(short>=7&&limit>0&&Math.abs(x.length-y.length)<=limit&&grams.get(x).some(g=>y.includes(g))&&distanceV3519(x,y,limit)<=limit)n=Math.max(n,90);
+     return n&&(a.loose||b.loose)?n-5:n;
+   }
+   for(const row of rows){
+     let best=0;if(canRankTitle)for(const candidate of titleKeysV3519(row))for(const a of refs)best=Math.max(best,score(a,candidate));
+     if(best>=70){strong.push({row:{...row,recommendedV3519:true,recommendTierV3532:1},score:best});continue;}
+     const names=creatorKeysV3532(row);
+     if((creator.author&&creator.author===names.author)||(creator.group&&creator.group===names.group)){
+       sameCreator.push({...row,recommendedV3519:true,recommendTierV3532:2});
+     }else rest.push(row);
+   }
+   strong.sort((a,b)=>b.score-a.score||a.row.display.localeCompare(b.row.display,'ko',{numeric:true}));
+   return [...strong.map(x=>x.row),...sameCreator,...rest];
+ }
+ function pick(rows,representative){
+   return new Promise(resolve=>{
+     const d=dialog('보유 작품 병합'),selected=new Map();
+     const rep=el('p','대표 작품: '+representative.display);
+     const info=el('p','추가할 ZIP·CBZ를 체크하세요. 대표 작품의 기존 목록 정보는 유지됩니다.');
+     const q=el('input');q.type='search';q.placeholder='작품 제목 · 파일명 검색';q.setAttribute('aria-label','보유 작품 검색');
+     const list=el('div');list.className='wvOwnedMergeRowsV3518';
+     const status=el('p');status.setAttribute('role','status');
+     let page=0,showSelected=false,finished=false;
+     const finish=v=>{if(finished)return;finished=true;d.close();d.remove();resolve(v);};
+     const cancel=button('취소',()=>finish(null));
+     const next=button('순서 확인',()=>finish([...selected.values()]),true);
+     const only=button('선택한 작품 보기',()=>{showSelected=!showSelected;page=0;draw();});
+     const prev=button('이전',()=>{page--;draw();});const more=button('다음',()=>{page++;draw();});
+     const pageNav=el('div');pageNav.className='wvOwnedMergeActionsV3518';pageNav.append(only,prev,more);
+     const actions=el('div');actions.className='wvOwnedMergeActionsV3518';actions.append(cancel,next);
+     function draw(){
+       const term=q.value.trim().toLocaleLowerCase(),pool=showSelected?[...selected.values()]:rows;
+       const found=pool.filter(r=>!term||r.search.includes(term));const last=Math.max(0,Math.ceil(found.length/60)-1);page=Math.min(last,Math.max(0,page));
+       list.replaceChildren();
+       const hasRecommended=!showSelected&&found.some(r=>r.recommendTierV3532);
+       let category=null;
+       for(const r of found.slice(page*60,(page+1)*60)){
+         const tier=r.recommendTierV3532||0;
+         if(hasRecommended&&category!==tier){
+           category=tier;
+           const heading=el('div',tier===1?'제목 동일·유사 작품':tier===2?'동일 작가·그룹 작품':'다른 보유 작품');heading.className='wvOwnedMergeGroupV3519';list.append(heading);
+         }
+         const row=el('label'),check=el('input');check.type='checkbox';check.checked=selected.has(r.value);
+         check.onchange=()=>{if(check.checked){if(selected.size>=100){check.checked=false;alert('최대 100개 작품을 선택할 수 있습니다.');return;}selected.set(r.value,r);}else selected.delete(r.value);if(showSelected&&!check.checked)draw();else sync();};
+         const name=el('span',r.display);name.title=r.display;row.append(check,name);list.append(row);
+       }
+       if(!found.length)list.append(el('p','검색 결과가 없습니다.'));
+       prev.disabled=page===0;more.disabled=page>=last;only.textContent=showSelected?'전체 작품 보기':'선택한 작품 보기';sync();
+       function sync(){status.textContent=selected.size+'개 선택 · 검색 '+found.length+'개 · '+(page+1)+'/'+(last+1)+'페이지';next.disabled=!selected.size;}
+     }
+     q.oninput=()=>{page=0;draw();};d.addEventListener('cancel',e=>{e.preventDefault();finish(null);});
+     d.append(rep,info,q,list,pageNav,status,actions);draw();d.showModal();q.focus();
+   });
+ }
+ async function open(value){
+   if(opening)return;const engine=window.WvOwnedMergeV3518;
+   if(!engine||engine.isBusy()){alert('다른 ZIP 작업이 진행 중입니다.');return;}
+   opening=true;
+   try{
+     const all=engine.rows(),representative=all.find(r=>r.value===value);
+     if(!representative)throw Error('대표 작품을 보유 목록에서 찾지 못했습니다.');
+     const uniq=new Set([value]);const rows=[];
+     for(const r of all){if(uniq.has(r.value))continue;uniq.add(r.value);let file=r.value;try{file=decodeURIComponent(r.value.split('/').slice(1).join('/'));}catch(_){}rows.push({...r,search:(r.display+' '+file).toLocaleLowerCase()});}
+     if(!rows.length){alert('병합할 다른 보유 ZIP·CBZ가 없습니다.');return;}
+     const root=await engine.prepare(value);
+     const selected=await pick(recommendV3519(rows,representative),representative);if(!selected?.length)return;
+     const state={oldValue:value,oldDisplay:representative.display,ownedLocalMergeV3518:true,ownedMergeRootV3518:root};
+     const ordered=await engine.preview(state,selected.map(r=>({id:r.value,localValue:r.value,title:r.display,online:false})));if(!ordered?.length)return;
+     const d=dialog('보유 작품 병합 중'),status=el('p','압축파일 검사 중…');status.className='wvOwnedMergeStatusV3518';status.setAttribute('role','status');
+     const foot=el('div');foot.className='wvOwnedMergeActionsV3518';const done=button('닫기',()=>{d.close();d.remove();},true);done.disabled=true;foot.append(done);d.append(status,foot);d.addEventListener('cancel',e=>{e.preventDefault();if(!done.disabled)done.click();});d.showModal();
+     state.externalStatusSinkV1927=msg=>{status.textContent=msg;};
+     try{const result=await engine.run(state,ordered);if(result?.message)status.textContent=result.message;else if(!result?.ok&&!result?.error)status.textContent='병합하지 않았습니다.';}
+     catch(e){status.textContent='병합을 시작하지 못했습니다: '+String(e?.message||e);}
+     finally{done.disabled=false;done.focus();}
+   }catch(e){alert('보유 작품 병합: '+String(e?.message||e));}
+   finally{opening=false;}
+ }
+ async function openSplitV3524(value){
+   if(opening)return;
+   const engine=window.WvOwnedSplitV3524;
+   if(!engine||engine.isBusy()){alert('다른 ZIP 작업이 진행 중입니다.');return;}
+   opening=true;
+   const d=dialog('병합 분리'),status=el('p','회차 폴더 및 ID 확인 중…');
+   status.className='wvOwnedMergeStatusV3518';status.setAttribute('role','status');
+   const actions=el('div');actions.className='wvOwnedMergeActionsV3518';
+   let running=true,closed=false;
+   const close=()=>{if(running||closed)return;closed=true;d.close();d.remove();opening=false;};
+   const done=button('닫기',close);done.disabled=true;actions.append(done);d.append(status,actions);
+   d.addEventListener('cancel',e=>{e.preventDefault();close();});d.showModal();
+   try{
+     const preview=await engine.prepare(value);
+     const list=el('div');list.className='wvOwnedMergeRowsV3518';
+     const info=el('p','분리할 회차를 선택하세요. ZIP은 원래 합본과 같은 폴더에 저장됩니다. 제목·ID가 확인되는 범위에서 파일명을 복원합니다.');
+     const selected=new Set(preview.chapters.map(c=>c.folder)),checks=[];
+     const all=button('전체 해제',()=>{const check=selected.size!==preview.chapters.length;for(const [c,box] of checks){box.checked=check;if(check)selected.add(c.folder);else selected.delete(c.folder);}sync();});
+     const start=button('선택 회차 분리',async()=>{
+       if(running||!selected.size)return;
+       running=true;done.disabled=true;start.disabled=true;all.disabled=true;for(const [,box] of checks)box.disabled=true;
+       try{const result=await engine.run(preview,[...selected],msg=>{status.textContent=msg;});status.textContent=result.message;}
+       catch(e){status.textContent='분리하지 못했습니다: '+String(e?.message||e);}
+       finally{running=false;done.disabled=false;done.focus();}
+     },true);
+     const sync=()=>{status.textContent=selected.size+' / '+preview.chapters.length+'개 회차 선택'+(preview.canDelete?'':'\n회차 밖 파일 또는 미확인 ID가 있어 원본 합본은 유지됩니다.');start.disabled=!selected.size;all.textContent=selected.size===preview.chapters.length?'전체 해제':'전체 선택';};
+     for(const c of preview.chapters){
+       const row=el('label'),box=el('input');box.type='checkbox';box.checked=true;checks.push([c,box]);
+       const name=el('span',c.name+' · '+c.count+'장'+(c.ids.length>1?' · ID 여러 개(Manifest 유지)':''));
+       box.onchange=()=>{if(box.checked)selected.add(c.folder);else selected.delete(c.folder);sync();};row.append(box,name);list.append(row);
+     }
+     d.insertBefore(info,status);d.insertBefore(list,status);actions.prepend(all);actions.append(start);running=false;done.disabled=false;sync();
+   }catch(e){status.textContent=String(e?.message||e);running=false;done.disabled=false;}
+ }
+ window.WvOwnedMergeUiV3518={open,openSplit:openSplitV3524};
+})();
+</script>
+
+<!-- v3529: 40% 이하 부분중복 제외·최대 가능 중복률 조기 종료·현재 비교 후보 건너뛰기 -->
+<style id="wvComicDuplicateScanStyleV3525">
+#wvComicDuplicateScanV3525{--dup-bg:#19212e;--dup-text:#edf3fc;--dup-muted:#a9bacc;--dup-border:#45576b;--dup-control:#28374a;position:fixed;inset:0;z-index:2147483605;display:flex;align-items:center;justify-content:center;background:#0009;padding:10px;box-sizing:border-box;color:var(--dup-text);font:14px/1.45 WebViewerNotoCJK,sans-serif;}
+#wvComicDuplicateScanV3525[hidden]{display:none!important}
+html[data-wv-base-theme-v3290="white"] #wvComicDuplicateScanV3525{--dup-bg:#fff;--dup-text:#253449;--dup-muted:#596b82;--dup-border:#d5deea;--dup-control:#f0f4fa}
+#wvComicDuplicateScanV3525 .dupPanel{box-sizing:border-box;width:min(780px,100%);max-height:calc(100dvh - 20px);overflow:auto;overscroll-behavior:contain;background:var(--dup-bg);color:var(--dup-text);border:1px solid var(--dup-border);border-radius:14px;padding:16px;box-shadow:0 12px 42px #0006}
+#wvComicDuplicateScanV3525 header,#wvComicDuplicateScanV3525 .dupControls,#wvComicDuplicateScanV3525 .dupNav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#wvComicDuplicateScanV3525 header{justify-content:space-between}
+#wvComicDuplicateScanV3525 h2{font-size:20px;margin:0}
+#wvComicDuplicateScanV3525 button,#wvComicDuplicateScanV3525 select{box-sizing:border-box;min-height:42px;padding:8px 12px;border:1px solid var(--dup-border);background:var(--dup-control);color:var(--dup-text);border-radius:8px;font:inherit;cursor:pointer}
+#wvComicDuplicateScanV3525 button:disabled{opacity:.45;cursor:default}
+#wvComicDuplicateScanV3525 button:focus-visible,#wvComicDuplicateScanV3525 select:focus-visible{outline:2px solid #4796dc;outline-offset:2px}
+#wvComicDuplicateScanV3525 .dupPrimary{background:#2666a6;color:white;border-color:#2666a6}
+#wvComicDuplicateScanV3525 .dupDanger{color:#fff;background:#9b3544;border-color:#9b3544;width:100%}
+#wvComicDuplicateScanV3525 .dupHint,#wvComicDuplicateScanV3525 .dupDetail,#wvComicDuplicateScanV3525 .dupCounts{color:var(--dup-muted);font-size:12px;overflow-wrap:anywhere;white-space:pre-wrap}
+#wvComicDuplicateScanV3525 progress{width:100%;height:12px;accent-color:#428cce}
+#wvComicDuplicateScanV3525 .dupControls{margin:8px 0}
+#wvComicDuplicateScanV3525 .dupNav{margin:12px 0;justify-content:center}
+#wvComicDuplicateScanV3525 .dupNav select{flex:1;min-width:115px}
+#wvComicDuplicateScanV3525 .dupVerdict{text-align:center;color:#319b68;font-size:22px;margin:10px 0 4px}
+#wvComicDuplicateScanV3525 .dupMatch{text-align:center;margin:0 0 12px}
+#wvComicDuplicateScanV3525 .dupGrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin:8px 0 12px}
+#wvComicDuplicateScanV3525 .dupCard{display:flex;flex-direction:column;align-items:stretch;gap:7px;padding:10px;border:1px solid var(--dup-border);border-radius:10px;min-width:0;overflow-wrap:anywhere;font-size:13px}
+#wvComicDuplicateScanV3525 .dupCard img{width:100%;height:clamp(130px,29dvh,320px);object-fit:contain;display:block;background:var(--dup-control);border-radius:6px}
+#wvComicDuplicateScanV3525 .dupCard small{color:var(--dup-muted);font-size:11px}
+#wvComicDuplicateScanV3525 .dupCard strong{font-size:14px}
+#wvComicDuplicateScanV3525 .dupCard button{margin-top:auto}
+#wvComicDuplicateScanV3525 .dupEmpty{padding:32px 8px;text-align:center;color:var(--dup-muted)}
+#wvComicDuplicateScanV3525 details{margin-top:10px;color:var(--dup-muted);font-size:12px}
+#wvComicDuplicateScanV3525 pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:160px;overflow:auto}
+@media(max-width:480px){#wvComicDuplicateScanV3525 .dupPanel{padding:10px}#wvComicDuplicateScanV3525 .dupGrid{gap:6px}#wvComicDuplicateScanV3525 .dupCard{padding:6px}#wvComicDuplicateScanV3525 .dupNav button{padding:6px 8px}#wvComicDuplicateScanV3525 .dupCard img{height:clamp(120px,23dvh,240px)}}
+
+#wvComicDuplicateScanV3525 .dupListRow{display:block;width:100%;text-align:left;margin:4px 0;overflow-wrap:anywhere} #wvComicDuplicateScanV3525 .dupListRow[aria-current="true"]{border-color:#4796dc;background:#2666a6;color:white}
+
+#wvComicDuplicateScanV3525 .dupOpenPreview{position:relative;display:block;padding:0;width:100%;border:0;background:var(--dup-control);overflow:hidden;cursor:pointer}
+#wvComicDuplicateScanV3525 .dupOpenPreview img{border-radius:6px}
+#wvComicDuplicateScanV3525 .dupPreviewLabel{position:absolute;bottom:5px;left:50%;transform:translateX(-50%);white-space:nowrap;background:#172637dc;color:white;border-radius:7px;padding:5px 11px;font-size:12px}
+#wvComicDuplicateScanV3525 .dupPreview{position:absolute;inset:0;background:#000b;display:flex;align-items:center;justify-content:center;padding:8px;z-index:2;box-sizing:border-box}
+#wvComicDuplicateScanV3525 .dupPreviewPanel{width:min(1100px,100%);height:min(96dvh,1100px);display:flex;flex-direction:column;background:var(--dup-bg);border:1px solid var(--dup-border);border-radius:12px;padding:10px;box-sizing:border-box;min-height:0}
+#wvComicDuplicateScanV3525 .dupPreviewHead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+#wvComicDuplicateScanV3525 .dupPreviewHead strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#wvComicDuplicateScanV3525 .dupPreviewStage{flex:1;min-height:0;overflow:auto;position:relative;background:#111;display:flex;align-items:flex-start;justify-content:center;overscroll-behavior:contain}
+#wvComicDuplicateScanV3525 .dupPreviewStage img{display:block;max-width:100%;max-height:100%;object-fit:contain;margin:auto}
+#wvComicDuplicateScanV3525 .dupPreviewStage img[hidden]{display:none}
+#wvComicDuplicateScanV3525 .dupPreviewStage p{color:#ddd;text-align:center;margin:auto;padding:12px;overflow-wrap:anywhere}
+#wvComicDuplicateScanV3525 .dupPreviewStage p:empty{display:none}
+#wvComicDuplicateScanV3525 .dupPreviewPanel .dupNav{margin:8px 0 0}
+#wvComicDuplicateScanV3525 .dupPreviewPanel input{width:70px;min-height:42px;text-align:center;border-radius:8px;border:1px solid var(--dup-border);background:var(--dup-control);color:var(--dup-text)}
+
+/* v3527: two independent page panes, same layout on desktop and touch devices */
+#wvComicDuplicateScanV3525 .dupPreviewPanel{width:min(1600px,100%);height:96dvh;max-height:100%;gap:5px}
+#wvComicDuplicateScanV3525 .dupPreviewGrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;flex:1;min-height:0}
+#wvComicDuplicateScanV3525 .dupPreviewSide{display:flex;flex-direction:column;min-height:0;min-width:0;gap:5px;padding:5px;border:1px solid var(--dup-border);border-radius:8px}
+#wvComicDuplicateScanV3525 .dupPreviewSide>strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;line-height:1.4}
+#wvComicDuplicateScanV3525 button.dupPreviewStage{width:100%;min-height:0;flex:1;padding:0;border:0;border-radius:4px;overflow:hidden;align-items:center;justify-content:center;touch-action:manipulation;cursor:pointer;opacity:1;color:#ddd;background:#111}
+#wvComicDuplicateScanV3525 button.dupPreviewStage:disabled{opacity:1;cursor:default}
+#wvComicDuplicateScanV3525 .dupPreviewStage img{width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;pointer-events:none}
+#wvComicDuplicateScanV3525 .dupPreviewMessage{color:#ddd;font-size:12px;overflow-wrap:anywhere;padding:8px}
+#wvComicDuplicateScanV3525 .dupPreviewMessage:empty{display:none}
+#wvComicDuplicateScanV3525 .dupSideNav{display:flex;align-items:center;justify-content:center;gap:5px;flex:0 0 auto;font-size:12px;white-space:nowrap}
+#wvComicDuplicateScanV3525 .dupSideNav button{min-width:38px;padding:4px;min-height:38px}
+#wvComicDuplicateScanV3525 .dupSideNav input{width:48px;min-width:0;min-height:38px;padding:0;appearance:textfield}
+#wvComicDuplicateScanV3525 .dupSideNav input::-webkit-inner-spin-button,#wvComicDuplicateScanV3525 .dupSideNav input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+#wvComicDuplicateScanV3525 .dupBothNav{display:flex;gap:8px;margin:3px 0 0}
+#wvComicDuplicateScanV3525 .dupBothNav button{flex:1;max-width:300px;min-height:46px;touch-action:manipulation}
+@media(max-width:550px){
+ #wvComicDuplicateScanV3525 .dupPreview{padding:3px}
+ #wvComicDuplicateScanV3525 .dupPreviewPanel{height:97dvh;padding:5px;gap:3px}
+ #wvComicDuplicateScanV3525 .dupPreviewGrid{gap:4px}
+ #wvComicDuplicateScanV3525 .dupPreviewSide{padding:3px;gap:3px}
+ #wvComicDuplicateScanV3525 .dupPreviewSide>strong{font-size:11px}
+ #wvComicDuplicateScanV3525 .dupSideNav{gap:3px;font-size:10px}
+ #wvComicDuplicateScanV3525 .dupSideNav button{min-width:28px;min-height:36px}
+ #wvComicDuplicateScanV3525 .dupSideNav input{width:35px;min-height:36px}
+}
+
+/* v3529: action beside the comparison currently in progress. */
+#wvComicDuplicateScanV3525 .dupCurrentRow{display:flex;align-items:center;gap:8px;margin:5px 0;min-width:0}
+#wvComicDuplicateScanV3525 .dupCurrentRow .dupDetail{flex:1;min-width:0;text-align:left;overflow-wrap:anywhere}
+#wvComicDuplicateScanV3525 .dupSkip{flex-shrink:0;min-height:42px;color:var(--dup-text);font-weight:700;white-space:nowrap}
+@media(max-width:550px){#wvComicDuplicateScanV3525 .dupCurrentRow{flex-wrap:wrap}#wvComicDuplicateScanV3525 .dupCurrentRow .dupDetail{flex-basis:100%}#wvComicDuplicateScanV3525 .dupSkip{width:100%}}
+</style>
+<script id="wvComicDuplicateScanScriptV3525">
+(()=>{
+'use strict';
+const VERSION='v3529', ZIP=()=>window.ComicZipV979, FS=()=>window.ComicFsLocalV990;
+const LABEL={exact:'완전 동일',duplicate:'완전 중복',contained:'완전 포함',near:'거의 중복',partial:'부분 중복',low:'40% 이하 제외',none:'중복 없음',skipped:'예비검사 제외',episodeSkipped:'회차 검사 제외',incomplete:'검사 불완전'};
+const tick=()=>new Promise(r=>setTimeout(r,0)), halt=Symbol('stop'),skipPair=Symbol('skip current pair');
+const cache=new Map(), LIMIT=48*1024*1024; let bytes=0;
+function cached(key){const f=cache.get(key);if(f){cache.delete(key);cache.set(key,f);}return f;}
+function remember(key,f){const size=f.gray.byteLength+f.color.byteLength+256;if(cache.has(key)){const old=cache.get(key);bytes-=old.gray.byteLength+old.color.byteLength+256;cache.delete(key);}cache.set(key,f);bytes+=size;while(bytes>LIMIT&&cache.size>1){const k=cache.keys().next().value,x=cache.get(k);cache.delete(k);bytes-=x.gray.byteLength+x.color.byteLength+256;}return f;}
+function sampleRGBA(rgba,w,h){
+ const gray=new Uint8Array(w*h);let sum=0,sq=0;
+ for(let i=0;i<gray.length;i++){const k=i*4,v=(77*rgba[k]+150*rgba[k+1]+29*rgba[k+2])>>8;gray[i]=v;sum+=v;sq+=v*v;}
+ const hash=new Uint8Array(8);
+ for(let y=0;y<8;y++)for(let x=0;x<8;x++){
+   const a=Math.min(w-1,Math.floor((x+.5)*w/9)),b=Math.min(w-1,Math.floor((x+1.5)*w/9)),r=Math.floor((y+.5)*h/8)*w;
+   if(gray[r+a]>gray[r+b])hash[y]|=1<<x;
+ }
+ return {gray,hash,variance:sq/gray.length-(sum/gray.length)**2};
+}
+async function digestOf(blob){
+ if(!blob?.size)throw Error('빈 이미지');
+ return globalThis.crypto?.subtle?Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer())),x=>x.toString(16).padStart(2,'0')).join(''):null;
+}
+async function visualSignature(blob,digest=null){
+ if(!blob?.size)throw Error('빈 이미지');
+ let img,url='';
+ try{
+   try{img=await createImageBitmap(blob);}catch(_){url=URL.createObjectURL(blob);img=new Image();img.src=url;await img.decode();}
+   const w=img.width||img.naturalWidth,h=img.height||img.naturalHeight;
+   if(!w||!h)throw Error('이미지 해상도 오류');
+   const canvas=document.createElement('canvas');canvas.width=96;canvas.height=96;
+   const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.fillStyle='#fff';ctx.fillRect(0,0,96,96);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(img,0,0,96,96);
+   const rgba=ctx.getImageData(0,0,96,96).data,f=sampleRGBA(rgba,96,96);
+   const color=new Uint8Array(16*16*3);
+   for(let y=0;y<16;y++)for(let x=0;x<16;x++)for(let c=0;c<3;c++){let s=0;for(let dy=0;dy<6;dy++)for(let dx=0;dx<6;dx++)s+=rgba[((y*6+dy)*96+x*6+dx)*4+c];color[(y*16+x)*3+c]=Math.round(s/36);}
+   canvas.width=canvas.height=1;return {...f,color,digest,w,h};
+ }finally{img?.close?.();if(url)URL.revokeObjectURL(url);}
+}
+async function signature(blob){return visualSignature(blob,await digestOf(blob));}
+const POP=Uint8Array.from({length:256},(_,i)=>i.toString(2).replace(/0/g,'').length);
+function quick(a,b){
+ if(a.digest&&a.digest===b.digest)return true;
+ if(Math.abs(Math.log((a.w/a.h)/(b.w/b.h)))>.035)return false;
+ let hd=0;for(let i=0;i<8;i++)hd+=POP[a.hash[i]^b.hash[i]];return hd<=12;
+}
+function equal(a,b){
+ if(a.digest&&a.digest===b.digest)return 2;
+ if(!quick(a,b))return 0;
+ let diff=0,big=0,blockMax=0;
+ for(let cy=0;cy<8;cy++)for(let cx=0;cx<8;cx++){let block=0;
+  for(let y=0;y<12;y++)for(let x=0;x<12;x++){const i=(cy*12+y)*96+cx*12+x,d=Math.abs(a.gray[i]-b.gray[i]);block+=d;if(d>32)big++;}
+  diff+=block;blockMax=Math.max(blockMax,block/144);
+ }
+ const mae=diff/9216;
+ if(mae>5.5||big>9216*.045||blockMax>24)return 0;
+ let col=0;for(let i=0;i<a.color.length;i++)col+=Math.abs(a.color[i]-b.color[i]);
+ if(col/a.color.length>7)return 0;
+ // Flat pages have little evidence; use a stricter threshold for them.
+ if(Math.min(a.variance,b.variance)<80&&(mae>1||blockMax>4||col/a.color.length>2))return 0;
+ return 1;
+}
+function classify(n,m,matched,exact,errors){
+ if(errors)return 'incomplete';
+ if(matched===n&&n===m)return exact===n?'exact':'duplicate';
+ if(matched===n)return 'contained';
+ if(!matched)return 'none';
+ if(5*matched<=2*n)return 'low';
+ return matched/n>=.95?'near':'partial';
+}
+const supported=v=>/^zipcomic:@[^/]+\/.+\.(zip|cbz)$/i.test(v)||/^fsdir:@[^/]+\//i.test(v);
+function candidateGroups(){
+ const result=ComicDuplicatesV3449.get(),raw=new Map(wtGetEntriesCached(false).map(e=>[String(e.value),e])),done=new Set(),groups=[];
+ for(const [id,ids] of result.membersById){if(done.has(id))continue;ids.forEach(x=>done.add(x));const rows=new Map();
+  for(const v of ids){const group=window.ComicZipChaptersV1177?.groupForValue?.(v);
+   for(const k of group?.members?.length>1?group.members.map(m=>m.value):[v]){const e=raw.get(k);if(e&&supported(k))rows.set(k,{value:k,display:String(e.display||k)});}
+  }
+  if(rows.size>=2)groups.push([...rows.values()]);
+ }
+ return groups;
+}
+async function openWork(row){
+ const v=row.value;
+ if(ZIP().isZip(v)){
+  const info=await ZIP().findFile(v),file=await info.handle.getFile(),pages=await ZIP().central(file);
+  if(!pages.length)throw Error('읽을 수 있는 이미지가 없습니다.');
+  const stamp=JSON.stringify([file.size,file.lastModified,pages.length,pages[0]?.name,pages.at(-1)?.name]);
+  return {...row,zip:true,info,file,pages,count:pages.length,size:file.size,stamp,folder:String(info.root?.name||info.root?.handle?.name||'')+'/'+String(info.rel||'').split('/').slice(0,-1).join('/'),read:i=>ZIP().extract(file,pages[i])};
+ }
+ const rec=await FS().resolveRecord(v);if(!rec?.handle)throw Error('연결된 이미지 폴더 없음');
+ if(await rec.handle.queryPermission?.({mode:'read'})!=='granted')throw Error('이미지 폴더 읽기 권한 필요');
+ const pages=await listFsImages(rec.handle);if(!pages.length)throw Error('이미지가 없습니다.');
+ return {...row,zip:false,pages,count:pages.length,size:null,folder:rec.handle.name,read:i=>pages[i].handle.getFile()};
+}
+// Separate compact byte fingerprints from decoded visual fingerprints.
+// The ZIP directory CRC and byte size only shortlist possible byte-exact pages;
+// SHA-256 (or actual byte comparison when unavailable) confirms the match.
+const DIGEST_LIMIT=50000,digests=new Map();
+function rememberDigest(key,digest){digests.delete(key);digests.set(key,digest);while(digests.size>DIGEST_LIMIT)digests.delete(digests.keys().next().value);return digest;}
+async function pageRef(work,i){
+ const p=work.pages[i];let blob=null,key;
+ if(work.zip)key=JSON.stringify([VERSION,work.value,work.stamp,p.name,p.size,p.compressed,p.local,p.crc]);
+ else{blob=await work.read(i);key=JSON.stringify([VERSION,work.value,p.name,blob.size,blob.lastModified]);}
+ return {work,i,p,key,blob,size:work.zip?p.size:blob.size};
+}
+async function pageBlob(ref){return ref.blob||(ref.blob=await ref.work.read(ref.i));}
+async function pageDigest(ref){
+ if(digests.has(ref.key)){const d=digests.get(ref.key);rememberDigest(ref.key,d);return d;}
+ return rememberDigest(ref.key,await digestOf(await pageBlob(ref)));
+}
+async function pageVisual(ref){
+ const hit=cached(ref.key);if(hit)return hit;
+ return remember(ref.key,await visualSignature(await pageBlob(ref),digests.get(ref.key)||null));
+}
+async function rawEqual(a,b){
+ if(Number.isFinite(a.size)&&Number.isFinite(b.size)&&a.size!==b.size)return false;
+ if(Number.isInteger(a.p.crc)&&Number.isInteger(b.p.crc)&&a.p.crc!==b.p.crc)return false;
+ const da=await pageDigest(a),db=await pageDigest(b);
+ if(da&&db)return da===db;
+ const aa=await pageBlob(a),bb=await pageBlob(b);if(aa.size!==bb.size)return false;
+ const x=new Uint8Array(await aa.arrayBuffer()),y=new Uint8Array(await bb.arrayBuffer());
+ for(let i=0;i<x.length;i++)if(x[i]!==y[i])return false;return true;
+}
+function summary(w,f){return {value:w.value,display:w.display,zip:w.zip,stamp:w.stamp,count:w.count,size:w.size,folder:w.folder,width:f?.w||0,height:f?.h||0};}
+function sampleIndices(n){return Array.from({length:Math.min(5,n)},(_,i)=>i);}
+function clearSingleEpisode(w){
+ // Do not shortcut ranges, merged archives, explicit omnibus names or ambiguous units.
+ if(w.pages?.manifestEntryV3522)return null;
+ const label=String(w.display||'').normalize('NFKC').replace(/^(?:\[[^\]]*\]\s*)+/u,'').replace(/\.(?:zip|cbz)$/i,'').replace(/\s*\(\s*\d{6,8}\s*\)\s*$/u,'').trim();
+ if(/합본|완결|모음|통합|전권|풀버전|omnibus|collection|complete|full[\s_-]*version/i.test(label)||/\d\s*(?:회차|화|회|편|권|부)?\s*[~〜～–—-]\s*\d/u.test(label))return null;
+ const parsed=ComicDuplicatesV3449.parseTitle(label);
+ if(!parsed?.title||!parsed.interval||parsed.interval.from!==parsed.interval.to)return null;
+ return parsed;
+}
+function distinctEpisodes(a,b){
+ const x=clearSingleEpisode(a),y=clearSingleEpisode(b);
+ return !!(x&&y&&x.title===y.title&&x.interval.unit===y.interval.unit&&x.interval.from!==y.interval.from);
+}
+function crcKey(p){return Number.isInteger(p?.crc)&&Number.isFinite(p?.size)?p.size+':'+p.crc:null;}
+async function compare(a,b,gate,progress){
+ if(a.count>b.count)[a,b]=[b,a];
+ const used=new Uint8Array(b.count),badB=new Set(),badA=new Set(),coarseB=new Array(b.count),sample=sampleIndices(a.count),anchors=[];
+ const exactIndex=new Map();if(b.zip)for(let j=0;j<b.count;j++){const k=crcKey(b.pages[j]);if(k!==null){if(!exactIndex.has(k))exactIndex.set(k,[]);exactIndex.get(k).push(j);}}
+ let matched=0,exact=0,checked=0,previous=null,fA=null,fB=null,sampleMatched=0,sampleChecked=0;
+ // Match each page once. Prefer exact bytes throughout a ZIP using its metadata shortlist,
+ // then expected offset, nearby candidates, and the remaining visual candidates.
+ const inspect=async(i,limit,usedSet,preflight)=>{
+  await gate();let ar;try{ar=await pageRef(a,i);}catch(e){badA.add(i);return null;}
+  let anchor=previous;for(const x of anchors)if(!anchor||Math.abs(x.i-i)<Math.abs(anchor.i-i))anchor=x;
+  const next=Math.max(0,Math.min(limit-1,anchor?anchor.j+i-anchor.i:i));
+  let pos=-1,kind=0,af=null;const attemptedRaw=new Set(),tried=new Set();
+  const eligible=j=>j>=0&&j<limit&&!usedSet[j]&&!badB.has(j);
+  function accept(j,k){pos=j;kind=k;return true;}
+  const rawTest=async j=>{
+   if(!eligible(j)||attemptedRaw.has(j))return false;attemptedRaw.add(j);await gate();
+   let br;try{br=await pageRef(b,j);}catch(e){badB.add(j);return false;}
+   try{return await rawEqual(ar,br)?accept(j,2):false;}catch(e){ // Fall back to visual decode to distinguish unreadable pages.
+    return false;
+   }
+  };
+  const key=crcKey(ar.p);
+  if(a.zip&&b.zip&&key!==null){
+   const candidates=exactIndex.get(key)||[];
+   if(candidates.includes(next))await rawTest(next);
+   for(const j of candidates)if(pos<0&&j!==next)await rawTest(j);
+  }
+  const test=async j=>{
+   if(!eligible(j)||tried.has(j))return false;tried.add(j);await gate();
+   // If a cached visual record already rules out this pair and ZIP metadata excludes
+   // byte equality, avoid another archive read or decode.
+   let br;
+   try{
+    if(!attemptedRaw.has(j)&&!(a.zip&&b.zip&&key!==null&&crcKey(b.pages[j])!==null&&key!==crcKey(b.pages[j]))){
+     br=await pageRef(b,j);
+     if(await rawEqual(ar,br))return accept(j,2);
+    }
+   }catch(e){/* fall through to actual image read below */}
+   if(!af){try{af=await pageVisual(ar);if(i===0)fA=af;}catch(e){badA.add(i);return false;}}
+   if(coarseB[j]&&!quick(af,coarseB[j]))return false;
+   let bf;try{br=br||await pageRef(b,j);bf=await pageVisual(br);if(j===0)fB=bf;coarseB[j]={hash:bf.hash,digest:bf.digest,w:bf.w,h:bf.h};}catch(e){badB.add(j);return false;}
+   const k=equal(af,bf);return k?accept(j,k):false;
+  };
+  if(pos<0)await test(next);
+  for(let d=1;d<=3&&pos<0&&!badA.has(i);d++){if(await test(next+d))break;await test(next-d);}
+  for(let j=0;j<limit&&pos<0&&!badA.has(i);j++)await test(j);
+  if(pos>=0){usedSet[pos]=1;return {i,j:pos,kind};}return null;
+ };
+ // Distinct single episodes: first three on each side only, without skipping any of
+ // those three. A majority match re-enters the ordinary five-page screen.
+ if(distinctEpisodes(a,b)){
+  const n=Math.min(3,a.count),limit=Math.min(3,b.count),local=new Uint8Array(b.count);let hits=0,rawHits=0;
+  for(let i=0;i<n;i++){const hit=await inspect(i,limit,local,true);if(hit){hits++;if(hit.kind===2)rawHits++;previous=hit;}progress(i+1,n,hits,'회차 앞 3장 확인');}
+  if(!badA.size&&!badB.size&&hits<Math.floor(n/2)+1){
+   return {a:summary(a,fA),b:summary(b,fB),matched:hits,exact:rawHits,errors:0,checked:n,sampleCount:n,sampleMatched:hits,kind:'episodeSkipped',rate:hits/n};
+  }
+  previous=null; // Cached raw/visual fingerprints are reused by normal inspection.
+ }
+ const add=async(i,phase,total)=>{
+  const hit=await inspect(i,b.count,used,phase==='예비검사');
+  if(hit){matched++;if(hit.kind===2)exact++;previous=hit;if(phase==='예비검사')anchors.push(hit);}
+  checked++;progress(checked,total,matched,phase);
+ };
+ const threshold=Math.ceil(sample.length/2);
+ for(const i of sample){
+  await add(i,'예비검사',sample.length);sampleChecked++;
+  if(!badA.size&&!badB.size&&sampleChecked-matched>sample.length-threshold)break;
+ }
+ sampleMatched=matched;
+ const skipped=sampleMatched<threshold&&!badA.size&&!badB.size&&sampleChecked-matched>sample.length-threshold;
+ // If every remaining page matched and still could not exceed 40%, further
+ // decoding cannot change the exclusion decision. Unknown/read-error pairs remain incomplete.
+ const belowCap=()=>!badA.size&&!badB.size&&5*(matched+a.count-checked)<=2*a.count;
+ if(!skipped)for(let i=sample.length;i<a.count&&!belowCap();i++)await add(i,'정밀검사',a.count);
+ const errors=badA.size+badB.size;
+ const capped=!skipped&&checked<a.count&&belowCap();
+ return {a:summary(a,fA),b:summary(b,fB),matched,exact,errors,checked,sampleCount:sampleChecked,sampleTarget:sample.length,sampleMatched,kind:skipped?'skipped':capped?'low':classify(a.count,b.count,matched,exact,errors),rate:matched/(skipped?sampleChecked:a.count),maxRate:capped?(matched+a.count-checked)/a.count:null};
+}
+let state=null,ui=null,coverEpoch=0,coverUrls=[],renderTimer=0;
+function newState(){return {running:false,paused:false,parked:false,stop:false,deleting:false,done:0,total:0,groups:0,group:0,activePair:null,manualSkipped:0,results:[],failures:[],failureCount:0,counts:Object.fromEntries(Object.keys(LABEL).map(k=>[k,0])),deleted:new Set(),index:0,filter:'positive',filteredCache:null,listPage:0,detail:'',status:'준비',lastYield:0};}
+function schedule(){if(renderTimer)return;renderTimer=setTimeout(()=>{renderTimer=0;renderStatus();},80);}
+function checkPair(s,pair){
+ if(s.stop)throw halt;
+ if(pair?.skipped)throw skipPair;
+}
+async function gate(s,pair=null){
+ checkPair(s,pair);
+ while(s.paused){s.parked=true;schedule();await new Promise(r=>setTimeout(r,90));checkPair(s,pair);}
+ s.parked=false;
+ if(performance.now()-s.lastYield>16){s.lastYield=performance.now();await tick();checkPair(s,pair);}
+}
+function requestSkip(){
+ const s=state,pair=ui?.shownPair;
+ if(!s?.running||s.deleting||s.stop||!pair||pair!==s.activePair||pair.skipped)return false;
+ pair.skipped=true;s.detail=pair.a.display+' ↔ '+pair.b.display+' · 건너뛰는 중…';renderStatus();return true;
+}
+let liveSource=null,liveSet=null;
+function liveRows(){const rows=wtGetEntriesCached(false);if(rows!==liveSource||!liveSet){liveSource=rows;liveSet=new Set(rows.map(e=>String(e.value)));}return liveSet;}
+async function run(){
+ if(state?.running||state?.deleting)return;
+ state=newState();const s=state;if(ui){ui.filter.value=s.filter;ui.notice.textContent='';}s.running=true;s.status='후보군 확인 중';renderAll();
+ try{
+  await tick();const groups=candidateGroups();s.groups=groups.length;
+  const tasks=groups;
+  s.groups=tasks.length;s.total=tasks.reduce((n,g)=>n+g.length*(g.length-1)/2,0);s.status='탐색 중';renderStatus();
+  for(const [gi,group] of tasks.entries()){
+   s.group=gi+1;const works=new Map();
+   // Limit open archive metadata to the current group, and reuse across its pairs.
+   async function work(row){let w;if(works.has(row.value)){w=works.get(row.value);works.delete(row.value);}else{try{w=await openWork(row);}catch(e){w=e instanceof Error?e:Error(String(e));}}works.set(row.value,w);while(works.size>8)works.delete(works.keys().next().value);if(w instanceof Error)throw w;return w;}
+   for(let i=0;i<group.length;i++)for(let j=i+1;j<group.length;j++){const a=group[i],b=group[j];
+    await gate(s);const live=liveRows();if(s.deleted.has(a.value)||s.deleted.has(b.value)||!live.has(a.value)||!live.has(b.value)){s.done++;schedule();continue;}
+    const pair={a,b,skipped:false};s.activePair=pair;s.detail=a.display+' ↔ '+b.display;renderStatus();
+    try{
+     await gate(s,pair);const wa=await work(a);await gate(s,pair);const wb=await work(b);await gate(s,pair);
+     const r=await compare(wa,wb,()=>gate(s,pair),(n,t,m,phase)=>{if(!pair.skipped){s.detail=a.display+' ↔ '+b.display+' · '+phase+' '+n+'/'+t+'장 · '+m+'장 일치';schedule();}});
+     await gate(s,pair);
+     if(!s.deleted.has(a.value)&&!s.deleted.has(b.value)){s.counts[r.kind]++;s.results.push(r);if(s.filteredCache&&included(s,r))s.filteredCache.push(r);resultArrived();}
+    }catch(e){if(e===halt||s.stop)throw halt;if(e===skipPair||pair.skipped){s.manualSkipped++;}else{s.counts.incomplete++;s.failureCount++;if(s.failures.length<200)s.failures.push(a.display+' ↔ '+b.display+' : '+String(e?.message||e));}}
+    finally{s.activePair=null;s.detail='';}
+    s.done++;schedule();
+   }
+  }
+  s.status='탐색 완료';
+ }catch(e){s.status=e===halt?'탐색 중단':'탐색 오류: '+String(e?.message||e);}
+ finally{s.running=false;s.paused=false;s.parked=false;s.activePair=null;s.detail='';renderAll();}
+}
+function included(s,r){return !s.deleted.has(r.a.value)&&!s.deleted.has(r.b.value)&&(s.filter==='all'||(s.filter==='positive'?r.matched>0&&r.kind!=='incomplete'&&r.kind!=='skipped'&&r.kind!=='episodeSkipped'&&r.kind!=='low':r.kind===s.filter));}
+function filtered(){if(!state)return [];return state.filteredCache||(state.filteredCache=state.results.filter(r=>included(state,r)));}
+function resultArrived(){if(!ui||ui.root.hidden)return;const rows=filtered();if(rows.length&&!ui.current){renderResult();}else schedule();}
+function el(tag,text,cls){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;}
+function btn(text,fn,cls){const e=el('button',text,cls);e.type='button';e.onclick=fn;return e;}
+function cleanCovers(){coverEpoch++;for(const u of coverUrls)URL.revokeObjectURL(u);coverUrls=[];}
+function renderStatus(){
+ if(!ui||!state)return;const s=state,rows=filtered();
+ ui.status.textContent=s.status+(s.paused?' · 일시정지'+(s.parked?'':' 대기 중'):'')+' · 후보군 '+s.group+'/'+s.groups+' · 비교 '+s.done+'/'+s.total;
+ ui.progress.max=Math.max(1,s.total);ui.progress.value=s.done;
+ ui.detail.textContent=s.detail||'';ui.shownPair=s.activePair;
+ ui.skip.disabled=!s.running||s.deleting||s.stop||!s.activePair||s.activePair.skipped;
+ ui.skip.textContent=s.activePair?.skipped?'건너뛰는 중…':'현재 후보 건너뛰기';
+ ui.counts.textContent=Object.entries(LABEL).map(([k,v])=>v+' '+s.counts[k]).join('  ·  ')+'  ·  직접 건너뜀 '+s.manualSkipped;
+ ui.pause.textContent=s.paused?'재개':'일시정지';ui.pause.disabled=!s.running||s.deleting;
+ ui.stop.disabled=!s.running||s.deleting;ui.start.disabled=s.running||s.deleting;
+ ui.prev.disabled=s.index<=0||s.deleting;ui.next.disabled=s.index>=rows.length-1||s.deleting;
+ ui.position.textContent=rows.length?Math.min(s.index+1,rows.length)+' / '+rows.length:'0 / 0';
+ ui.errors.textContent=s.failureCount?'파일 읽기 실패 '+s.failureCount+'건 (상세 보기)':'파일 읽기 실패 없음';
+ if(ui.errorText.parentElement.open)ui.errorText.textContent=s.failures.join('\n')+(s.failureCount>200?'\n처음 200건만 표시됩니다.':'');
+ renderList(rows);
+}
+function renderList(rows=filtered()){
+ if(!ui?.list.open||!state)return;
+ const s=state,n=rows.length,pages=Math.max(1,Math.ceil(n/50));s.listPage=Math.min(pages-1,Math.max(0,s.listPage));
+ const start=s.listPage*50,end=Math.min(n,start+50),key=[s.filter,s.listPage,s.index,n,s.deleted.size].join(':');
+ if(ui.listKey===key&&ui.listState===s)return;
+ ui.listKey=key;ui.listState=s;ui.listBody.replaceChildren();ui.listPosition.textContent=n?(start+1)+'–'+end+' / '+n:'0 / 0';
+ ui.listPrev.disabled=s.listPage===0;ui.listNext.disabled=s.listPage>=pages-1;
+ for(let i=start;i<end;i++){const r=rows[i],b=btn(LABEL[r.kind]+' · '+r.matched+'/'+(['skipped','episodeSkipped'].includes(r.kind)?r.sampleCount:r.a.count)+'장 · '+r.a.display+' ↔ '+r.b.display,()=>{s.index=i;renderResult();});b.className='dupListRow';b.setAttribute('aria-current',i===s.index?'true':'false');ui.listBody.append(b);}
+}
+async function cover(w,img,epoch){
+ try{
+  let blob=await (w.zip?ZIP():FS())?.getSavedCoverForSimilarityV2086?.(w.value);
+  if(!blob?.size){const work=await openWork(w);blob=await work.read(0);}
+  if(epoch!==coverEpoch||!img.isConnected)return;const url=URL.createObjectURL(blob);coverUrls.push(url);img.src=url;img.alt=w.display;
+ }catch(_){img.alt='표지 없음';}
+}
+function renderResult(){
+ if(!ui||!state||ui.root.hidden)return;const s=state,rows=filtered();s.index=Math.max(0,Math.min(s.index,rows.length-1));const r=rows[s.index];ui.current=r||null;cleanCovers();ui.results.replaceChildren();renderStatus();
+ if(!r){ui.results.append(el('p',s.running?'일치 결과가 발견되면 여기에 표시됩니다.':'선택한 분류의 결과가 없습니다.','dupEmpty'));return;}
+ const heading=el('h3',LABEL[r.kind]+' · '+(r.maxRate!==null&&r.maxRate!==undefined?'최대 '+(100*r.maxRate).toFixed(1):(100*r.rate).toFixed(1))+'%','dupVerdict');
+ const detail=el('p',r.kind==='low'&&r.maxRate!==null&&r.maxRate!==undefined?
+  '검사 '+r.checked+' / '+r.a.count+'장 · 확인된 일치 '+r.matched+'장 · 남은 모두 일치해도 최대 '+(100*r.maxRate).toFixed(1)+'%이므로 검사 종료':
+  r.kind==='episodeSkipped'?
+  '서로 다른 단일 회차 · 양쪽 앞 '+r.sampleCount+'장 중 '+r.sampleMatched+'장 일치 · 나머지 검사 생략':
+  r.kind==='skipped'?
+  '예비검사 '+r.sampleMatched+' / '+r.sampleCount+'장 일치 · 목표 '+r.sampleTarget+'장 중 절반 일치 불가 · 나머지 검사 생략':
+  r.matched+' / '+r.a.count+'장 일치 · 원본 이미지 바이트 동일 '+r.exact+'장'+(r.errors?' · 읽기 실패 '+r.errors+'장':''),'dupMatch');
+ const grid=el('div',undefined,'dupGrid');const epoch=coverEpoch;
+ for(const [w,i] of [[r.a,0],[r.b,1]]){
+  const card=el('article',undefined,'dupCard'),img=el('img');img.alt='표지 불러오는 중';const title=el('strong',w.display),path=el('small',w.folder||w.value);title.title=w.display;path.title=w.value;
+  const meta=el('div',w.count.toLocaleString()+'장 · '+(w.width?w.width+' × '+w.height:'해상도 미확인')+(w.size!==null?' · '+(w.size/1048576).toFixed(1)+' MB':' · 이미지폴더'));
+  const view=btn('',()=>void openPreview(r),'dupOpenPreview');view.setAttribute('aria-label','두 작품 페이지 비교 보기');view.title='두 작품의 페이지를 나란히 비교';view.append(img,el('span','동시 페이지 보기','dupPreviewLabel'));
+  const remove=btn((i===0?'왼쪽':'오른쪽')+' 삭제',()=>void removeWork(r,w),'dupDanger');
+  remove.disabled=!r.a.zip||!r.b.zip||['incomplete','skipped','episodeSkipped','low'].includes(r.kind)||!r.matched||s.deleting;remove.title=!r.a.zip||!r.b.zip?'이미지폴더가 포함된 비교는 안전을 위해 기존 목록에서 직접 삭제하세요.':['incomplete','skipped','episodeSkipped','low'].includes(r.kind)?'정밀검사 미완료 결과는 삭제할 수 없습니다.':'실제 파일 삭제 확인';
+  card.append(view,title,path,meta,remove);grid.append(card);void cover(w,img,epoch);
+ }
+ const keep=btn('둘 다 유지 · 다음 결과',()=>{if(s.index<rows.length-1){s.index++;renderResult();}else{ui.detail.textContent='현재 마지막 결과입니다. 추가 결과를 기다리는 중입니다.';}});
+ ui.results.append(heading,detail,grid,keep);
+}
+async function removeWork(r,w){
+ const s=state;if(s.deleting||!r.a.zip||!r.b.zip||['incomplete','skipped','episodeSkipped','low'].includes(r.kind)||!r.matched)return;
+ s.deleting=true;const wasPaused=s.paused;if(s.running)s.paused=true;renderStatus();
+ try{
+  while(s.running&&!s.parked)await new Promise(x=>setTimeout(x,90));
+  if(!liveRows().has(w.value)||!liveRows().has((w===r.a?r.b:r.a).value))throw Error('비교 작품이 변경되었습니다. 다시 탐색하세요.');
+  // Check the same source snapshot again; changed archives cannot be deleted based on stale results.
+  for(const x of [r.a,r.b])if(x.zip){const fresh=await openWork(x);if(fresh.stamp!==x.stamp)throw Error('압축파일이 변경되었습니다. 다시 탐색하세요.');}
+  if(document.fullscreenElement)await document.exitFullscreen();
+  ui.root.hidden=true;
+  await wtActualDeleteV1822(w.value,w.display);
+  liveSource=null;
+  if(!liveRows().has(w.value)){s.deleted.add(w.value);s.filteredCache=null;ui.notice.textContent='삭제 완료 · 관련 비교 결과는 숨겼습니다.';}
+ }catch(e){ui.notice.textContent=String(e?.message||e);}
+ finally{ui.root.hidden=false;s.deleting=false;s.paused=wasPaused;renderAll();}
+}
+function renderAll(){renderStatus();renderResult();}
+// v3527: read-only, side-by-side page viewer with independent per-side state.
+let preview=null;
+function clearPreviewUrl(side){
+ if(side.url){URL.revokeObjectURL(side.url);side.url='';}
+}
+function closePreview(){
+ if(!preview)return;
+ const p=preview;preview=null;
+ for(const side of p.sides){side.serial++;clearPreviewUrl(side);}
+ p.root.remove();if(p.background)p.background.inert=false;
+ if(p.focus?.isConnected)p.focus.focus();else ui?.start?.focus();
+}
+function previewIndex(index,count,delta){return Math.max(0,Math.min(Math.max(0,count-1),index+delta));}
+function syncPreviewControls(p){
+ if(preview!==p)return;
+ const ready=p.sides.every(x=>x.work);
+ p.bothPrev.disabled=!ready||!p.sides.some(x=>x.index>0);
+ p.bothNext.disabled=!ready||!p.sides.some(x=>x.index<x.work.count-1);
+}
+async function renderPreviewPage(p,side){
+ if(preview!==p||!side.work)return;
+ const serial=++side.serial;clearPreviewUrl(side);side.img.removeAttribute('src');side.img.hidden=true;
+ side.page.value=String(side.index+1);side.page.max=String(side.work.count);side.total.textContent='/ '+side.work.count;
+ side.prev.disabled=side.index<=0;side.next.disabled=side.index>=side.work.count-1;
+ side.stage.disabled=side.index>=side.work.count-1;
+ side.stage.setAttribute('aria-label',side.label+' '+(side.index+1)+'/'+side.work.count+'장, 클릭하면 다음 장');
+ side.message.textContent='페이지 불러오는 중…';side.stage.scrollTop=0;side.stage.scrollLeft=0;syncPreviewControls(p);
+ try{
+  const blob=await side.work.read(side.index);if(preview!==p||serial!==side.serial)return;
+  side.url=URL.createObjectURL(blob);side.img.src=side.url;await side.img.decode();
+  if(preview!==p||serial!==side.serial)return;
+  side.img.hidden=false;side.message.textContent='';
+ }catch(e){if(preview===p&&serial===side.serial){clearPreviewUrl(side);side.img.removeAttribute('src');side.message.textContent='이미지 읽기 실패: '+String(e?.message||e);}}
+}
+function changePreview(p,delta,side=null){
+ if(preview!==p)return;
+ for(const x of side?[side]:p.sides){
+  if(!x.work)continue;
+  const next=previewIndex(x.index,x.work.count,delta);
+  if(next!==x.index){x.index=next;void renderPreviewPage(p,x);}
+ }
+ syncPreviewControls(p);
+}
+function makePreviewSide(p,w,label){
+ const card=el('article',undefined,'dupPreviewSide'),title=el('strong',label+' · '+w.display);title.title=w.display;
+ const stage=btn('',()=>changePreview(p,1,side),'dupPreviewStage'),img=el('img'),message=el('span','작품 불러오는 중…','dupPreviewMessage');img.alt=label+' 작품 페이지';img.hidden=true;stage.append(img,message);stage.disabled=true;
+ const nav=el('div',undefined,'dupSideNav'),prev=btn('◀',()=>changePreview(p,-1,side)),next=btn('▶',()=>changePreview(p,1,side)),page=el('input'),total=el('span','/ '+w.count);
+ prev.setAttribute('aria-label',label+' 이전 장');next.setAttribute('aria-label',label+' 다음 장');
+ page.type='number';page.min='1';page.step='1';page.value='1';page.setAttribute('aria-label',label+' 이동할 페이지');prev.disabled=next.disabled=page.disabled=true;
+ const side={w,label,card,stage,img,message,prev,next,page,total,index:0,work:null,serial:0,url:''};
+ const jump=()=>{if(preview!==p||!side.work)return;const index=previewIndex(0,side.work.count,(Math.trunc(Number(page.value))||1)-1);side.index=index;void renderPreviewPage(p,side);};
+ page.onchange=jump;page.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();e.stopPropagation();jump();}};
+ nav.append(prev,page,total,next);card.append(title,stage,nav);return side;
+}
+async function openPreview(r){
+ if(!ui||state?.deleting||!r?.a||!r?.b)return;closePreview();
+ const focus=document.activeElement,root=el('div',undefined,'dupPreview'),panel=el('section',undefined,'dupPreviewPanel'),head=el('div',undefined,'dupPreviewHead'),title=el('strong','두 작품 페이지 비교'),close=btn('닫기',closePreview);
+ root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.setAttribute('aria-label','두 작품 페이지 비교');head.append(title,close);
+ const grid=el('div',undefined,'dupPreviewGrid'),nav=el('div',undefined,'dupNav dupBothNav');
+ const p={root,focus,background:ui.root.querySelector('.dupPanel'),sides:[],bothPrev:null,bothNext:null};
+ const bothPrev=btn('◀ 동시 이전',()=>changePreview(p,-1)),bothNext=btn('동시 넘기기 ▶',()=>changePreview(p,1),'dupPrimary');p.bothPrev=bothPrev;p.bothNext=bothNext;bothPrev.disabled=bothNext.disabled=true;
+ for(const [w,label] of [[r.a,'왼쪽'],[r.b,'오른쪽']]){const side=makePreviewSide(p,w,label);p.sides.push(side);grid.append(side.card);}
+ nav.append(bothPrev,bothNext);panel.append(head,grid,nav);root.append(panel);ui.root.append(root);
+ preview=p;if(p.background)p.background.inert=true;close.focus();
+ root.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closePreview();}else if(!p.sides.some(x=>e.target===x.page)&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){e.preventDefault();e.stopPropagation();if(!p.bothNext.disabled||!p.bothPrev.disabled)changePreview(p,e.key==='ArrowLeft'?-1:1);}});
+ await Promise.all(p.sides.map(async side=>{
+  try{const work=await openWork(side.w);if(preview!==p)return;side.work=work;side.page.disabled=false;await renderPreviewPage(p,side);}
+  catch(e){if(preview===p)side.message.textContent='작품 열기 실패: '+String(e?.message||e);}
+ }));
+}
+function makeUI(){
+ const root=el('div');root.id='wvComicDuplicateScanV3525';root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.setAttribute('aria-label','중복탐색');
+ const panel=el('section',undefined,'dupPanel'),header=el('header'),title=el('h2','중복탐색');
+ const close=btn('닫기',()=>{if(state?.deleting)return;closePreview();root.hidden=true;cleanCovers();});header.append(title,close);
+ const status=el('div'),progress=el('progress'),detail=el('div',undefined,'dupDetail'),counts=el('div',undefined,'dupCounts');
+ const controls=el('div',undefined,'dupControls'),start=btn('다시 탐색',()=>void run(),'dupPrimary'),pause=btn('일시정지',()=>{state.paused=!state.paused;renderStatus();}),stop=btn('중단',()=>{state.stop=true;state.paused=false;state.status='중단 중';renderStatus();});
+ controls.append(start,pause,stop);
+ const currentRow=el('div',undefined,'dupCurrentRow'),skip=btn('현재 후보 건너뛰기',requestSkip,'dupSkip');skip.disabled=true;skip.title='현재 표시된 두 작품의 비교만 중단하고 다음 후보로 이동';currentRow.append(detail,skip);
+ const filter=el('select');filter.setAttribute('aria-label','결과 분류');for(const [k,t] of [['positive','일치 결과 전체'],...Object.entries(LABEL),['all','모든 검사 결과']]){const o=el('option',t);o.value=k;filter.append(o);}
+ filter.onchange=()=>{state.filter=filter.value;state.filteredCache=null;state.index=0;state.listPage=0;renderResult();};
+ const nav=el('div',undefined,'dupNav'),prev=btn('이전',()=>{state.index--;renderResult();}),next=btn('다음',()=>{state.index++;renderResult();}),position=el('span','0 / 0');nav.append(filter,prev,position,next);
+ const results=el('div'),notice=el('div',undefined,'dupDetail'),err=el('details'),errors=el('summary'),errorText=el('pre');err.append(errors,errorText);err.ontoggle=()=>renderStatus();
+ const list=el('details'),listBody=el('div'),listNav=el('div',undefined,'dupNav'),listPosition=el('span'),listPrev=btn('이전 목록',()=>{state.listPage--;renderList();}),listNext=btn('다음 목록',()=>{state.listPage++;renderList();});
+ listNav.append(listPrev,listPosition,listNext);list.append(el('summary','전체 결과 목록 (선택한 분류)'),listNav,listBody);list.ontoggle=()=>{if(list.open){ui.listKey='';renderList();}};
+ panel.append(header,el('p','앞 5장 중 3장 일치가 필요하며, 3장 불일치 시 즉시 제외합니다. 명백히 다른 회차는 양쪽 앞 3장만 먼저 비교합니다. 부분 중복 40% 이하는 제외합니다. 표지를 눌러 두 작품을 나란히 확인하세요. 자동 삭제하지 않습니다.','dupHint'),controls,status,progress,currentRow,counts,nav,results,notice,list,err);root.append(panel);
+ (document.fullscreenElement||document.body).append(root);
+ root.addEventListener('keydown',e=>{if(e.key==='Escape'&&!state?.deleting){e.stopPropagation();e.preventDefault();if(preview)closePreview();else close.click();}});
+ document.addEventListener('fullscreenchange',()=>{(document.fullscreenElement||document.body).append(root);});
+ ui={root,status,progress,detail,counts,pause,stop,start,skip,shownPair:null,prev,next,position,results,filter,notice,errors,errorText,list,listBody,listPosition,listPrev,listNext,listKey:'',listState:null,current:null};
+}
+function open(){if(!ui)makeUI();ui.root.hidden=false;ui.notice.textContent='';if(!state)void run();else{ui.filter.value=state.filter;renderAll();}ui.start.focus();}
+window.WvComicDuplicateScanV3525={open,compare,equal,signature,classify,candidateGroups,sampleIndices,distinctEpisodes,cacheStats:()=>({pages:cache.size,bytes,digests:digests.size})};
+})();
+</script>
