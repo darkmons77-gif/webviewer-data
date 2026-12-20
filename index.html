@@ -51167,7 +51167,7 @@ function comicVirtualInitV1295(box,viewportSampleV2611=null) {
   // to list width +7 (also when a zero-width panel is present).
   const panelV1971=inLayer ? box.closest('.wt-box') : null;
   const panelWidthV1971=viewportSampleV2611?.panelWidth??(panelV1971 ? panelV1971.clientWidth : 0);
-  const initialTotalWidthV1971=inLayer ? ((document.fullscreenElement===box && window.WvComicGapV3340?.active(box) ? initialWidthV1969 : panelWidthV1971) || initialWidthV1969)+7 : null;
+  const initialTotalWidthV1971=inLayer ? ((window.WvListFullscreenV3509?.active(box) && window.WvComicGapV3340?.active(box) ? initialWidthV1969 : panelWidthV1971) || initialWidthV1969)+7 : null;
   const initialMeasureMsV1969=viewportSampleV2611?.measureMs??(performance.now()-geometryStartV1969);
   if(traceV1971)traceV1971.viewportAndPanelMs=
     Math.round(initialMeasureMsV1969*10)/10;
@@ -179373,7 +179373,7 @@ function installVideoWorldCupUi() {
   const resetNativeOpenV3237=(...args)=>IDBFactory.prototype.open.call(indexedDB,...args);
   let resetReportV3237=null, resetStartedV3237=0, resetRunningV3237=false;
   const RESET_DELETE_SOFT_MS_V3240=15000, RESET_DELETE_TOTAL_MS_V3240=180000, RESET_VERIFY_MS_V3240=5000;
-  const resetBuildV3240=()=>Number(window.viewerCurrentHtmlBuildV789)||3505;
+  const resetBuildV3240=()=>Number(window.viewerCurrentHtmlBuildV789)||3511;
   function resetLogV3237(stage, data={}){
     if(!resetReportV3237)return;
     const {ms:operationMs,...rest}=data;
@@ -188421,7 +188421,7 @@ body:has(#wtBox:is(.music-tab-active-v968,.viewer-game-active-v1057)) [data-wv-a
 (function viewerLatestVersionV788(){
   'use strict';
 
-  const VIEWER_BUILD_V789 = 3505;
+  const VIEWER_BUILD_V789 = 3511;
   // Expose the actual HTML build to the separate localhost update checker.
   window.viewerCurrentHtmlBuildV789 = VIEWER_BUILD_V789;
 
@@ -206343,7 +206343,7 @@ ABCD-123 ##배우1## ##배우2##.mp4</pre>
   let listFullscreenV3380=false;
   document.addEventListener('fullscreenchange',()=>{
     const list=document.getElementById('wtList');
-    const now=!!list && document.fullscreenElement===list && !!window.WvComicGapV3340?.active(list);
+    const now=!!list && window.WvListFullscreenV3509?.active(list) && !!window.WvComicGapV3340?.active(list);
     if(now===listFullscreenV3380)return;
     listFullscreenV3380=now;
     window.invalidateComicThumbReflowV3351();
@@ -282483,7 +282483,7 @@ function init(){
        const pressed=id==='ratingToggleWt'?!document.body.classList.contains('hide-ratings'):(source.getAttribute('aria-pressed')==='true'||source.getAttribute('aria-expanded')==='true'||source.getAttribute('aria-selected')==='true'||['active','on','selected','is-active','is-on'].some(c=>source.classList.contains(c)));
        const news=id==='viewerLatestVersionBtnWt'?messages:[];
        return {b,id,hidden,disabled,pressed,news:news.length>0,title:news.length?news.join(' / ')+' · 클릭하여 업데이트 확인':source.title||label,status:source.dataset.permissionState||source.dataset.imageFolderState||'',text:(id==='httpsBypassControlV1943'||id==='videoImageFolderConnectV953'||id==='viewerLatestVersionBtnWt'&&disabled)?source.textContent.trim():label};});
-     return {items,versionText:(build?.textContent||'버전 4.1(빌드'+(window.viewerCurrentHtmlBuildV789||3505)+')').replace(/\s*모드\s*:\s*$/,'').trim(),versionTitle:build?.title||''};
+     return {items,versionText:(build?.textContent||'버전 4.1(빌드'+(window.viewerCurrentHtmlBuildV789||3511)+')').replace(/\s*모드\s*:\s*$/,'').trim(),versionTitle:build?.title||''};
    });
    gearPhaseV3396('writeMenu',()=>{putPropV3396(version,'textContent',snapshot.versionText);putPropV3396(version,'title',snapshot.versionTitle);syncChoices();
      for(const v of snapshot.items){const {b}=v;putPropV3396(b,'hidden',v.hidden);if(v.hidden)continue;putPropV3396(b,'disabled',v.disabled);putPropV3396(b,'title',v.title);toggleV3396(b,'active',v.pressed);if(v.id==='ratingToggleWt')putAttrV3396(b,'aria-pressed',String(v.pressed));toggleV3396(b,'wvCommonNewV3279',v.news);putAttrV3396(b,'data-status',v.status);putPropV3396(b,'textContent',v.text);}
@@ -282550,6 +282550,19 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 })();
 </script>
 
+<script id="wvListFullscreenV3509">
+/* Keep the real list scroller underneath the fullscreen element.
+   Browser fullscreen UA styles reset transform on the fullscreen element itself. */
+window.WvListFullscreenV3509=Object.freeze({
+  target(list){
+    return list?.parentElement?.id==='wtBox'?list.parentElement:list;
+  },
+  active(list){
+    const fs=document.fullscreenElement;
+    return !!list&&!!fs&&(fs===list||fs===this.target(list));
+  }
+});
+</script>
 <script id="wvFullscreenPosterSizeV3381">
 (()=>{
  'use strict';
@@ -282591,14 +282604,14 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    return Math.max(1,(normal-outer-(saved-1)*gap)/saved);
  }
  function capture(list){
-   clear();if(!list||document.fullscreenElement===list)return;
+   clear();if(!list||window.WvListFullscreenV3509?.active(list))return;
    const snap=snapshot(list);if(!snap)return;
    const inherited=panelTarget(list,snap.mode,snap.normalCols);
    session={...snap,target:inherited||snap.target};
  }
  function beforePanels(nextVisible){
    const list=by();if(nextVisible){panels=null;return;}
-   if(!list||drawer(list)||document.fullscreenElement===list)return;
+   if(!list||drawer(list)||window.WvListFullscreenV3509?.active(list))return;
    panels=snapshot(list);
  }
  function afterPanels(){
@@ -282607,14 +282620,14 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    window.invalidateComicThumbReflowV3351?.();
    window.scheduleComicThumbReflowV1051?.();
  }
- function comicActive(list){return !!(session||panels)&&comicEligible(list)&&((session?.mode==='comic'&&session.list===list&&document.fullscreenElement===list)||panelActive(list));}
+ function comicActive(list){return !!(session||panels)&&comicEligible(list)&&((session?.mode==='comic'&&session.list===list&&window.WvListFullscreenV3509?.active(list))||panelActive(list));}
  function comicCols(list,saved,width){
    if(!comicActive(list))return saved;
-   const target=session?.mode==='comic'&&session.list===list&&document.fullscreenElement===list?session.target:panelTarget(list,'comic',saved);
+   const target=session?.mode==='comic'&&session.list===list&&window.WvListFullscreenV3509?.active(list)?session.target:panelTarget(list,'comic',saved);
    const p=window.WvComicGapV3340.preferences(),w=width??list.clientWidth;
    return w>0&&target>0?count(w,2*p.outer,p.x,target,1):saved;
  }
- function videoTarget(list,saved){return session?.mode==='video'&&document.fullscreenElement===list&&session.list===list?session.target:panelTarget(list,'video',saved);}
+ function videoTarget(list,saved){return session?.mode==='video'&&window.WvListFullscreenV3509?.active(list)&&session.list===list?session.target:panelTarget(list,'video',saved);}
  function videoCols(saved){if(!session&&!panels)return saved;const list=by();return list&&videoEligible(list)&&videoTarget(list,saved)>0&&videoColsNow?videoColsNow:saved;}
  function resetVideo(){
    if(!videoList)return;
@@ -282636,7 +282649,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  }
  function clear(){session=null;entered=false;}
  function sync(){
-   if(session){if(document.fullscreenElement===session.list)entered=true;else if(entered)clear();}
+   if(session){if(window.WvListFullscreenV3509.active(session.list))entered=true;else if(entered)clear();}
    if(panels&&!panelHidden())panels=null;
    videoUpdate();
  }
@@ -282713,7 +282726,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   function currentMode(){
     const fs=document.fullscreenElement,list=by(listId);
     if(fs===document.documentElement)return 'full';
-    if(list&&fs===list)return 'list';
+    if(window.WvListFullscreenV3509.active(list))return 'list';
     return '';
   }
   function updateButtons(){
@@ -282745,11 +282758,11 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     }
     if(mode==='list'){
       if(!list)throw new Error('리스트를 찾을 수 없습니다.');
-      if(document.fullscreenElement===list)return;
+      if(window.WvListFullscreenV3509?.active(list))return;
       window.WvFullscreenPosterSizeV3381?.capture(list);
       try{
         if(document.fullscreenElement) await document.exitFullscreen();
-        await list.requestFullscreen();
+        await window.WvListFullscreenV3509.target(list).requestFullscreen();
       }catch(err){window.WvFullscreenPosterSizeV3381?.clear();throw err;}
     }
   }
@@ -285411,12 +285424,14 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 
 <script id="wvChristmasMusicScriptV3479">
 (()=>{'use strict';const root=document.documentElement,a=new Audio();a.preload='none';a.volume=.2;a.loop=true;let on=false,pending=false,blocked=false;const base='https://raw.githubusercontent.com/darkmons77-gif/webviewer-data/main/Theme/Christmas/';
-function allowed(){const layer=document.getElementById('wtLayer'),v=document.getElementById('videoPlayerLayer');return on&&root.hasAttribute('data-wv-christmas-v3462')&&!!layer?.getClientRects().length&&getComputedStyle(layer).visibility!=='hidden'&&!(v&&v.getAttribute('aria-hidden')!=='true'&&v.getClientRects().length&&getComputedStyle(v).visibility!=='hidden')&&!document.fullscreenElement&&!document.hidden&&!document.querySelector('#wtContentMusicV968.active');}
+const readerSelector='#comicZipLightboxV984,#imgLightboxOverlay,.mmViewerV1679';
+function visible(el){return !!el&&!el.hidden&&el.getAttribute('aria-hidden')!=='true'&&!!el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden';}
+function allowed(){return on&&root.hasAttribute('data-wv-christmas-v3462')&&visible(document.getElementById('wtLayer'))&&!visible(document.getElementById('videoPlayerLayer'))&&![...document.querySelectorAll(readerSelector)].some(visible)&&!document.hidden&&!document.querySelector('#wtContentMusicV968.active');}
 function paint(){const b=document.getElementById('wvChristmasSnowmanV3479');if(b){b.setAttribute('aria-pressed',String(on));b.title='크리스마스 배경음악 '+(on?'끄기':'켜기');}for(const x of document.querySelectorAll('#wvChristmasMusicSettingV3479 button[data-bgm]'))x.setAttribute('aria-pressed',String(x.dataset.bgm===String(on)));}
 function next(){a.src=base+'nastelbom-jingle-bells.mp3';}
 function sync(){if(!allowed()){a.pause();return;}if(!a.src)next();if(a.paused&&!pending&&!blocked){pending=true;a.play().catch(e=>{if(allowed()){blocked=true;console.warn('[Christmas BGM]',e);}}).finally(()=>{pending=false;if(!allowed())a.pause();});}}
 function set(v){on=!!v;blocked=false;paint();sync();}window.wvChristmasMusicV3479={get:()=>on,set,toggle:()=>set(!on)};a.addEventListener('error',()=>{blocked=true;console.warn('[Christmas BGM] audio load failed',a.error);a.removeAttribute('src');a.load();});
-function init(){const o=new MutationObserver(sync);o.observe(root,{attributes:true,attributeFilter:['data-wv-christmas-v3462']});for(const id of ['wtLayer','videoPlayerLayer','wtContentMusicV968']){const el=document.getElementById(id);if(el)o.observe(el,{attributes:true,attributeFilter:['style','class','hidden','aria-hidden']});}document.addEventListener('visibilitychange',sync);document.addEventListener('fullscreenchange',sync);document.addEventListener('click',()=>{if(on&&blocked&&allowed()){blocked=false;sync();}},{passive:true});paint();sync();}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();})();
+function init(){const o=new MutationObserver(sync);o.observe(root,{attributes:true,attributeFilter:['data-wv-christmas-v3462']});for(const id of ['wtLayer','videoPlayerLayer','wtContentMusicV968']){const el=document.getElementById(id);if(el)o.observe(el,{attributes:true,attributeFilter:['style','class','hidden','aria-hidden']});}const ro=new MutationObserver(sync);function watchReaders(){ro.disconnect();for(const el of document.querySelectorAll(readerSelector))ro.observe(el,{attributes:true,attributeFilter:['style','class','hidden','aria-hidden']});sync();}new MutationObserver(records=>{if(records.some(r=>[...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1&&(n.matches(readerSelector)||n.querySelector(readerSelector)))))watchReaders();}).observe(document.body,{childList:true,subtree:true});watchReaders();document.addEventListener('visibilitychange',sync);document.addEventListener('fullscreenchange',sync);document.addEventListener('click',()=>{if(on&&blocked&&allowed()){blocked=false;sync();}},{passive:true});paint();sync();}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();})();
 </script>
 
 <style id="wvChristmasReaderV3482">
@@ -285548,4 +285563,83 @@ html[data-wv-christmas-v3462] #wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#w
 
 <style id="wvChristmasStoryTitleV3502">
 html[data-wv-christmas-v3462][data-wv-christmas-story-v3502] body #wtLayer #wtList#wtList#wtList#wtList#wtList#wtList#wtList#wtList#wtList#wtList#wtList#wtList#wtList#wtList#wtList#wtList:not(.videoListMode) :is(.wt-list-title-v1037,.wtComicTitleV1094,.wtTitleTextOnly){text-shadow:-1px 0 #fff,1px 0 #fff,0 -1px #fff,0 1px #fff!important;}
+</style>
+
+<style id="wvChristmasRatingCleanV3506">
+html[data-wv-christmas-v3462] #wtBox#wtBox #wtLayer #wtList#wtList .comicOwnedRatingPopupV2076,
+html[data-wv-christmas-v3462] #wtBox#wtBox #wtList#wtList .comicOwnedRatingPopupV2076 *,
+html[data-wv-christmas-v3462] #comicLiteDetailsV1300 .wvStorySliderV3402,
+html[data-wv-christmas-v3462] #comicLiteDetailsV1300 .wvStorySliderV3402 * {
+ text-shadow:none!important;-webkit-text-stroke:0!important;
+}
+html[data-wv-christmas-v3462] #wtBox#wtBox #wtList#wtList .comicOwnedRatingPopupV2076 svg {filter:none!important;}
+</style>
+
+<style id="wvChristmasPosterBellSizeV3507">
+/* Match the unrated 21px bell in rated/compact 10-point poster badges.
+   Keep the existing score layout, popup and non-Christmas themes unchanged. */
+html[data-wv-christmas-v3462] #wtList .wtThumbItem > .comicOwnedRatingHostV2076 > .comicOwnedRatingTriggerV2076 .comicOwnedRatingGlyphV2077{
+  width:21px!important;
+  height:21px!important;
+  min-width:21px!important;
+  flex:0 0 21px!important;
+  background-size:21px 21px!important;
+}
+</style>
+
+<style id="wvChristmasComicFullscreenV3508">
+html[data-wv-christmas-v3462] body:has(:is(#wtContentComic.active,#wtContentVideo.active,#wtLayer[data-wv-css-comic-v2623],#wtLayer[data-wv-css-video-v2623])) #wtList#wtList:fullscreen {
+ background-color:#e5edf5!important;
+  background-image:var(--wv-christmas-main-bg-v3494,linear-gradient(rgba(255,255,255,.35),rgba(255,255,255,.35)),url("https://raw.githubusercontent.com/darkmons77-gif/webviewer-data/main/Theme/Christmas/ChristmasMain1.webp"))!important;
+  background-size:cover!important;
+  background-position:center!important;
+  background-repeat:no-repeat!important;
+  background-attachment:scroll!important;
+}
+html[data-wv-christmas-v3462] body:has(:is(#wtContentComic.active,#wtContentVideo.active,#wtLayer[data-wv-css-comic-v2623],#wtLayer[data-wv-css-video-v2623])) #wtList#wtList:fullscreen::backdrop {background:#e5edf5!important;}
+</style>
+
+<style id="wvListFullscreenCompositorV3509">
+/* Keep list identity, direct parent, scroll listeners, virtual rows and paint-mode
+   selectors intact. Only the existing parent enters the fullscreen top layer. */
+html body #wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox:fullscreen{
+  padding:0!important;border:0!important;outline:0!important;
+  border-radius:0!important;box-shadow:none!important;
+  overflow:hidden!important;display:block!important;
+  background:var(--wv-white-background-v3299,var(--viewer-bg,#fff))!important;
+}
+html:not([data-wv-base-theme-v3290="white"]) body #wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox:fullscreen{
+  background:var(--wv-dark-video-background-v3352,#303030)!important;
+}
+html body:has(#wtContentComic.active) #wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox:fullscreen{
+  background:var(--wv-white-comic-background-v3314,var(--wv-white-background-v3299,#fff))!important;
+}
+html:not([data-wv-base-theme-v3290="white"]) body:has(#wtContentComic.active) #wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox:fullscreen{
+  background:var(--wv-dark-comic-background-v3352,#303030)!important;
+}
+/* v3510: the same normal-view layered background for both comic and video.
+   Longhands avoid an invalid multi-layer shorthand, and keep the list transparent.
+   The stationary host retains the background outside the compositor scroller. */
+html[data-wv-christmas-v3462] body:has(:is(#wtContentComic.active,#wtContentVideo.active,#wtLayer[data-wv-css-comic-v2623],#wtLayer[data-wv-css-video-v2623])) #wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox:fullscreen{
+  background-color:#e5edf5!important;
+  background-image:var(--wv-christmas-main-bg-v3494,linear-gradient(rgba(255,255,255,.35),rgba(255,255,255,.35)),url("https://raw.githubusercontent.com/darkmons77-gif/webviewer-data/main/Theme/Christmas/ChristmasMain1.webp"))!important;
+  background-size:cover!important;
+  background-position:center!important;
+  background-repeat:no-repeat!important;
+  background-attachment:scroll!important;
+}
+html body #wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox:fullscreen > :not(#wtList,#wvChristmasSnowCanvasV3474,#wvFullscreenChoiceMenuV3362){
+  display:none!important;
+}
+html body #wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox:fullscreen > #wtList{
+  position:absolute!important;inset:0!important;
+  width:100%!important;height:100%!important;
+  min-width:0!important;min-height:0!important;
+  max-width:100%!important;max-height:100%!important;
+  margin:0!important;box-sizing:border-box!important;
+  overflow:auto!important;background-color:transparent!important;background-image:none!important;
+}
+/* As with the old fullscreen list, preserve the ordinary grid's own padding
+   overrides. The base fullscreen padding is only a fallback. */
+#wtBox:fullscreen > #wtList{padding:12px!important;}
 </style>
