@@ -179382,7 +179382,7 @@ function installVideoWorldCupUi() {
   const resetNativeOpenV3237=(...args)=>IDBFactory.prototype.open.call(indexedDB,...args);
   let resetReportV3237=null, resetStartedV3237=0, resetRunningV3237=false;
   const RESET_DELETE_SOFT_MS_V3240=15000, RESET_DELETE_TOTAL_MS_V3240=180000, RESET_VERIFY_MS_V3240=5000;
-  const resetBuildV3240=()=>Number(window.viewerCurrentHtmlBuildV789)||3513;
+  const resetBuildV3240=()=>Number(window.viewerCurrentHtmlBuildV789)||3515;
   function resetLogV3237(stage, data={}){
     if(!resetReportV3237)return;
     const {ms:operationMs,...rest}=data;
@@ -188430,7 +188430,7 @@ body:has(#wtBox:is(.music-tab-active-v968,.viewer-game-active-v1057)) [data-wv-a
 (function viewerLatestVersionV788(){
   'use strict';
 
-  const VIEWER_BUILD_V789 = 3513;
+  const VIEWER_BUILD_V789 = 3515;
   // Expose the actual HTML build to the separate localhost update checker.
   window.viewerCurrentHtmlBuildV789 = VIEWER_BUILD_V789;
 
@@ -188684,12 +188684,12 @@ try {
     });
   }
 
-  function setViewerLatestBlinkV886(info){
+  function setViewerLatestBlinkV886(info,serverAvailable=false){
     const latest = Math.max(0, Number(info?.version) || 0);
     const hasUpdate = latest > VIEWER_BUILD_V789;
     // v889: 사용자가 이 탭에서 최신버전 버튼을 한 번 눌렀다면 새로고침 뒤에도
     // 자동 확인은 계속하되 깜빡임 알림만 다시 시작하지 않는다.
-    const shouldBlink = hasUpdate && !isViewerLatestSessionAcknowledgedV889();
+    const shouldBlink = (hasUpdate||serverAvailable) && !isViewerLatestSessionAcknowledgedV889();
     ensureViewerLatestBlinkStyleV886();
     stopViewerLatestBlinkV887();
 
@@ -188791,13 +188791,12 @@ try {
         // Do not restart the one-minute blink on every poll.
         if(signature!==localNoticeSignatureV3512){
           localNoticeSignatureV3512=signature;
-          setViewerLatestBlinkV886({version:remote});
+          setViewerLatestBlinkV886({version:remote},status?.serverUpdateAvailable===true);
           publishViewerServerUpdateV3282(status?.serverUpdateAvailable,status?.remoteServerVersion,'local-status');
           if (status?.serverUpdateAvailable === true) {
           ['viewerLatestVersionBtnWt','viewerLatestVersionBtn'].forEach(id=>{
             const btn=document.getElementById(id);
             if (!btn) return;
-            btn.classList.add('viewerLatestUpdateBlinkV886');
             btn.title='새 로컬호스트 서버 '+String(status.remoteServerVersion||'')+'이 있습니다. 버튼으로 다운로드·검증 후 설치할 수 있습니다.';
           });
           }
@@ -188826,6 +188825,7 @@ try {
       if(!resp.ok){
         throw new Error(status?.error||status?.errorMessage||('서버 업데이트 HTTP '+resp.status));
       }
+      setViewerLatestBlinkV886({version:Math.max(Number(status?.localBuild)||0,Number(status?.remoteBuild)||0)},status?.serverUpdateAvailable===true);
       publishViewerServerUpdateV3282(status?.serverUpdateAvailable,status?.remoteServerVersion,'local-status');
       // v1913 / Go 14.65: explicitly approved and SHA-256 verified EXE updates.
       // The updater never silently restarts while the user is reading/watching.
@@ -188918,8 +188918,12 @@ try {
         // v889: 사용자가 최신버전 버튼을 누르면 이 탭 세션에서 확인한 것으로 저장한다.
         // sessionStorage이므로 같은 탭 새로고침에는 유지되고 탭/창 종료 시 사라진다.
         markViewerLatestSessionAcknowledgedV889();
-      } else {
         setViewerLatestBlinkV886(info);
+      } else {
+        // Rechecking the same version must not restart the legacy blink timer.
+        const previous=Number(document.getElementById('viewerLatestVersionBtnWt')?.dataset.viewerLatestAvailableV886)||0;
+        const next=info.version>VIEWER_BUILD_V789?info.version:0;
+        if(previous!==next)setViewerLatestBlinkV886(info);
       }
 
       if (info.version > VIEWER_BUILD_V789) {
@@ -189318,6 +189322,15 @@ try {
     });
   }
 
+  // v3514: refresh on opening UI2 settings, with a cooldown; never invoke install/download.
+  let latestRefreshAtV3514=0;
+  function refreshLatestNoticeV3514(){
+    if(Date.now()-latestRefreshAtV3514<60000)return;
+    latestRefreshAtV3514=Date.now();
+    void runViewerLatestCheckV789({manual:false});
+  }
+  window.refreshLatestNoticeV3514=refreshLatestNoticeV3514;
+
   function startViewerLatestV789(){
     bindViewerLatestButtonsV789();
     bindViewerChangeLogButtonsV822();
@@ -189326,7 +189339,10 @@ try {
 
     // v888: HTML을 열면 실행 위치(file:// / GitHub Pages)에 관계없이 최신버전을 자동 확인한다.
     // 새 버전이 있어도 자동 팝업은 띄우지 않고 "최신버전" 버튼을 최대 1분 동안만 깜빡이게 한다.
-    setTimeout(() => runViewerLatestCheckV789({ manual:false }), 2500);
+    setTimeout(refreshLatestNoticeV3514,2500);
+    if(!isLocalViewerV1461())setInterval(()=>{
+      if(window.WVCommonSettingsV3279?.getUIStyleV3349()==='2')refreshLatestNoticeV3514();
+    },6*60*60*1000);
     if(isLocalViewerV1461()){
       const poll=()=>{if(!document.hidden)void runViewerLatestCheckV789({manual:false});};
       setInterval(poll,60000);
@@ -282455,7 +282471,7 @@ function init(){
  const toggleV3396=(el,k,on)=>{if(el&&el.classList.contains(k)!==on)el.classList.toggle(k,on);};
  function syncModern(){const on=modernOn(),wasModernV3324=layer.hasAttribute('data-wv-ui-modern-v3320');putPropV3396(modern,'hidden',!on);layer.toggleAttribute('data-wv-ui-modern-v3320',on);syncModernArrangement(on);if(on!==wasModernV3324)window.dispatchEvent(new Event('wv-modern-rail-size-v3324'));for(const {id,b} of modernTabs){const source=document.getElementById(id);putPropV3396(b,'disabled',!source||source.disabled);putAttrV3396(b,'aria-pressed',String(!!source?.classList.contains('active')));}syncGearExpandedV3396();putPropV3396(gear,'title',trigger.title);putAttrV3396(gear,'aria-label',trigger.title||'웹뷰어 공용 설정');toggleV3396(gear,'wvModernUpdateV3320',trigger.classList.contains('wvCommonUpdateAvailableV3279'));}
  function syncGearExpandedV3396(){putAttrV3396(gear,'aria-expanded',trigger.getAttribute('aria-expanded')||'false');}
- function setUI(value,persist=true){ui=value==='2'?'2':'1';if(persist)try{storage.setItem(UI_KEY,ui);}catch(_){}window.ComicShelfImmersiveV1225?.sync();syncLayout();syncChoices();if(isOpen()){if(anchor().getClientRects().length)position();else dismiss();}window.dispatchEvent(new Event('resize'));}
+ function setUI(value,persist=true){ui=value==='2'?'2':'1';if(persist)try{storage.setItem(UI_KEY,ui);}catch(_){}window.ComicShelfImmersiveV1225?.sync();updateNotice();syncLayout();syncChoices();if(isOpen()){if(anchor().getClientRects().length)position();else dismiss();}window.dispatchEvent(new Event('resize'));}
 
  document.documentElement.setAttribute('data-wv-base-theme-v3290',theme==='dark'?'dark':'white');syncChristmasV3462();
  window.syncVideoCardGapThemeV3311?.();
@@ -282520,7 +282536,7 @@ function init(){
  function syncLayout(){const m=mode();syncViewerThemeColorV3322();trigger.hidden=!m;syncQuickActions(m);if(cupTrigger){cupTrigger.hidden=m!=='video'||!cupSource||cupSource.hidden||cupSource.style.display==='none';cupTrigger.disabled=!!cupSource?.disabled||cupSource?.getAttribute('aria-disabled')==='true';cupTrigger.title=cupSource?.title||'월드컵';}layer.toggleAttribute('data-wv-common-header-hidden-v3279',!shown&&!!settingsModeV3458());syncModern();if(isOpen()&&settingsModeV3458()!==openMode)dismiss();}
  function setShown(on,persist=true){shown=!!on;if(persist)try{storage.setItem(KEY,shown?'1':'0');}catch(_){}syncLayout();syncChoices();if(isOpen())position();}
  function setTheme(value,persist=true){theme=value==='christmas'?'christmas':value==='white'?'white':'dark';document.documentElement.setAttribute('data-wv-base-theme-v3290',theme==='dark'?'dark':'white');syncChristmasV3462();if(persist)try{storage.setItem(THEME_KEY,theme);}catch(_){}window.syncVideoCardGapThemeV3311?.();syncViewerThemeColorV3322();syncChoices();}
- function syncChoices(){for(const c of displayChoicesV3427){const on=c.get();if(c.show)putAttrV3396(c.show,'aria-pressed',String(on));if(c.hide)putAttrV3396(c.hide,'aria-pressed',String(!on));}for(const [b,on] of [[showBtn,shown],[hideBtn,!shown],[darkBtn,theme==='dark'],[whiteBtn,theme==='white'],[christmasBtn,theme==='christmas'],[ui1Btn,ui==='1'],[ui2Btn,ui==='2']])if(b)putAttrV3396(b,'aria-pressed',String(on));if(layoutSetting)putPropV3396(layoutSetting,'hidden',ui!=='2');for(const [value,b] of layoutButtons)putAttrV3396(b,'aria-pressed',String(layout===value));}
+ function syncChoices(){if(menu)putAttrV3396(menu,'data-wv-update-ui-v3514',ui);for(const c of displayChoicesV3427){const on=c.get();if(c.show)putAttrV3396(c.show,'aria-pressed',String(on));if(c.hide)putAttrV3396(c.hide,'aria-pressed',String(!on));}for(const [b,on] of [[showBtn,shown],[hideBtn,!shown],[darkBtn,theme==='dark'],[whiteBtn,theme==='white'],[christmasBtn,theme==='christmas'],[ui1Btn,ui==='1'],[ui2Btn,ui==='2']])if(b)putAttrV3396(b,'aria-pressed',String(on));if(layoutSetting)putPropV3396(layoutSetting,'hidden',ui!=='2');for(const [value,b] of layoutButtons)putAttrV3396(b,'aria-pressed',String(layout===value));}
  function eligible(item,source,m=settingsModeV3458()){const [id,,scope='both',moved=false]=item;
  if(m==='music'||m==='game'){
    const common=['lsOpenInWt','viewerChangeLogBtnWt','viewerNoticeHistoryBtnV1078','viewerUpdateHistoryBtnV1107','viewerSuggestionOpenV1034','viewerLatestVersionBtnWt','viewerPwaInstallBtnWt','viewerLocalHostInstallBtnV1449'];
@@ -282530,7 +282546,26 @@ function init(){
  }
  if(!source||!m||(scope!=='both'&&scope!==m))return false;if(id==='httpsBypassControlV1943'&&!document.body.classList.contains('videoDeveloperShareVisibleV1381'))return false;if(moved)return true;if(source.hidden||source.style.display==='none')return false;const css=getComputedStyle(source);return css.display!=='none'&&css.visibility!=='hidden';}
  function updateMessages(){const latest=by('viewerLatestVersionBtnWt'),html=latest?.dataset.viewerLatestAvailableV886,server=latest?.dataset.viewerServerUpdateAvailableV3282;const messages=[];if(html)messages.push('새 HTML v'+html);if(server)messages.push('새 로컬호스트 서버'+(server==='available'?'':' '+server));return messages;}
- function updateNotice(){const messages=updateMessages();toggleV3396(trigger,'wvCommonUpdateAvailableV3279',messages.length>0);putPropV3396(trigger,'title',messages.length?'공용 설정 · '+messages.join(' / '):'웹뷰어 공용 설정');putAttrV3396(trigger,'aria-label',trigger.title);}
+ const GEAR_NOTICE_INTERVAL_V3514=6*60*60*1000,GEAR_NOTICE_DURATION_V3514=60000;
+ let gearNoticeAtV3514=0,gearPulseTimerV3514=0,gearRepeatTimerV3514=0;
+ function syncGearNoticeV3514(hasUpdate){
+   if(!hasUpdate||ui!=='2'){
+     if(gearPulseTimerV3514)clearTimeout(gearPulseTimerV3514);gearPulseTimerV3514=0;
+     if(gearRepeatTimerV3514)clearTimeout(gearRepeatTimerV3514);gearRepeatTimerV3514=0;
+     toggleV3396(gear,'wvGearPulseV3514',false);return;
+   }
+   const now=Date.now();
+   if(!document.hidden&&(!gearNoticeAtV3514||now-gearNoticeAtV3514>=GEAR_NOTICE_INTERVAL_V3514)){
+     gearNoticeAtV3514=now;
+     toggleV3396(gear,'wvGearPulseV3514',true);
+     if(gearPulseTimerV3514)clearTimeout(gearPulseTimerV3514);
+     gearPulseTimerV3514=setTimeout(()=>{gearPulseTimerV3514=0;toggleV3396(gear,'wvGearPulseV3514',false);},GEAR_NOTICE_DURATION_V3514);
+   }
+   const remaining=gearNoticeAtV3514+GEAR_NOTICE_INTERVAL_V3514-now;
+   if(!gearRepeatTimerV3514&&remaining>0)gearRepeatTimerV3514=setTimeout(()=>{gearRepeatTimerV3514=0;syncGearNoticeV3514(updateMessages().length>0);},remaining);
+ }
+ function updateNotice(){const messages=updateMessages();toggleV3396(trigger,'wvCommonUpdateAvailableV3279',messages.length>0);putPropV3396(trigger,'title',messages.length?'공용 설정 · '+messages.join(' / '):'웹뷰어 공용 설정');putAttrV3396(trigger,'aria-label',trigger.title);syncGearNoticeV3514(messages.length>0);}
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncGearNoticeV3514(updateMessages().length>0);});
  // Read original controls in one pass before writing any menu state.
  function gearPhaseV3396(name,fn,detail={}){const api=window.ComicCoverAheadV3392,t=api?.beginPhase?.('gear.'+name);try{return fn();}finally{if(t)api.endPhase(t,detail);}}
  function syncMenuV3396(m=settingsModeV3458()){
@@ -282541,7 +282576,7 @@ function init(){
        const pressed=id==='ratingToggleWt'?!document.body.classList.contains('hide-ratings'):(source.getAttribute('aria-pressed')==='true'||source.getAttribute('aria-expanded')==='true'||source.getAttribute('aria-selected')==='true'||['active','on','selected','is-active','is-on'].some(c=>source.classList.contains(c)));
        const news=id==='viewerLatestVersionBtnWt'?messages:[];
        return {b,id,hidden,disabled,pressed,news:news.length>0,title:news.length?news.join(' / ')+' · 클릭하여 업데이트 확인':source.title||label,status:source.dataset.permissionState||source.dataset.imageFolderState||'',text:(id==='httpsBypassControlV1943'||id==='videoImageFolderConnectV953'||id==='viewerLatestVersionBtnWt'&&disabled)?source.textContent.trim():label};});
-     return {items,versionText:(build?.textContent||'버전 4.1(빌드'+(window.viewerCurrentHtmlBuildV789||3513)+')').replace(/\s*모드\s*:\s*$/,'').trim(),versionTitle:build?.title||''};
+     return {items,versionText:(build?.textContent||'버전 4.1(빌드'+(window.viewerCurrentHtmlBuildV789||3515)+')').replace(/\s*모드\s*:\s*$/,'').trim(),versionTitle:build?.title||''};
    });
    gearPhaseV3396('writeMenu',()=>{putPropV3396(version,'textContent',snapshot.versionText);putPropV3396(version,'title',snapshot.versionTitle);syncChoices();
      for(const v of snapshot.items){const {b}=v;putPropV3396(b,'hidden',v.hidden);if(v.hidden)continue;putPropV3396(b,'disabled',v.disabled);putPropV3396(b,'title',v.title);toggleV3396(b,'active',v.pressed);if(v.id==='ratingToggleWt')putAttrV3396(b,'aria-pressed',String(v.pressed));toggleV3396(b,'wvCommonNewV3279',v.news);putAttrV3396(b,'data-status',v.status);putPropV3396(b,'textContent',v.text);}
@@ -282581,7 +282616,7 @@ function init(){
    const m=settingsModeV3458(),target=anchor();if((!m&&!modernOn())||!gearPhaseV3396('anchorCheck',()=>target.getClientRects().length))return;
    gearPhaseV3396('ensure',ensure);const root=document.fullscreenElement||document.body;if(menu.parentElement!==root)root.append(menu);
    // Source style reads happen before opening/writing the dialog or header.
-   syncMenuV3396(m);openMode=m;menu.dataset.open='true';putAttrV3396(trigger,'aria-expanded','true');toggleV3396(trigger,'active',true);syncGearExpandedV3396();position();
+   syncMenuV3396(m);openMode=m;menu.dataset.open='true';if(ui==='2')window.refreshLatestNoticeV3514?.();putAttrV3396(trigger,'aria-expanded','true');toggleV3396(trigger,'active',true);syncGearExpandedV3396();position();
    const ticket=++openTicketV3396,api=window.ComicCoverAheadV3392,paint=api?.beginPhase?.('gear.firstPaintOpportunity');
    requestAnimationFrame(()=>requestAnimationFrame(()=>{if(ticket!==openTicketV3396||!isOpen())return;if(paint)api.endPhase(paint);if(menu.contains(document.activeElement)||![document.body,target,trigger,gear].includes(document.activeElement))return;gearPhaseV3396('focus',()=>menu.querySelector('.wvCommonCloseV3279')?.focus({preventScroll:true}));}));
  });}
@@ -283749,7 +283784,7 @@ html body #wtLayer[data-wv-ui-modern-v3320]:not([data-wv-css-shelf-v2623]):is([d
  function close(restore=false){const prev=anchor;anchor=null;card=null;if(prev)prev.setAttribute('aria-expanded','false');if(menu){try{if(menu.matches(':popover-open'))menu.hidePopover();}catch(_){}menu.hidden=true;menu.replaceChildren();menu.removeAttribute('popover');menu.style.transform='';if(menu.parentNode!==document.body)document.body.appendChild(menu);}if(restore&&prev?.isConnected)prev.focus({preventScroll:true});}
  function ensure(){if(menu)return menu;menu=document.createElement('div');menu.id='wvComicCardMenuV3343';menu.hidden=true;menu.setAttribute('role','menu');menu.setAttribute('aria-label','작품 관리');document.body.appendChild(menu);return menu;}
  function open(btn,split=false){if(anchor===btn){close(true);return;}close();const wrap=btn.closest('.wtThumbItem,.cuRecentCardV1633,.videoCard');const layer=btn.closest('#wtLayer[data-wv-ui-modern-v3320]');if(!wrap||!layer||(!split&&getComputedStyle(btn).display==='none'))return;
-  anchor=btn;card=wrap;const panel=ensure();const styles=getComputedStyle(layer);const white=document.documentElement.dataset.wvBaseThemeV3290==='white';
+  anchor=btn;card=wrap;const panel=ensure();panel.classList.toggle('wvComicMenuLargeV3515',split&&wrap.classList.contains('wtThumbItem'));const styles=getComputedStyle(layer);const white=document.documentElement.dataset.wvBaseThemeV3290==='white';
   for(const [k,v] of Object.entries({text:styles.getPropertyValue('--wv-modern-rail-text').trim()||(white?'#1d2331':'#dce6f3'),edge:styles.getPropertyValue('--wv-modern-rail-edge').trim()||(white?'#dce3ec':'#45576c'),hover:styles.getPropertyValue('--wv-modern-rail-hover').trim()||(white?'#e9eff7':'#29384b'),surface:white?'#fff':'#202b39',danger:white?'#a32232':'#ffb2bd'}))panel.style.setProperty('--'+k,v);
   const find=s=>wrap.querySelector(':scope > '+s);
   const add=(label,target,danger=false)=>{if(!target)return;const b=document.createElement('button');b.type='button';b.setAttribute('role','menuitem');b.textContent=label;if(danger)b.dataset.danger='1';b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();const valid=card===wrap&&wrap.isConnected&&target.isConnected;close();if(valid&&!target.disabled)target.click();});panel.appendChild(b);};
@@ -285778,4 +285813,33 @@ html[data-wv-christmas-v3462] #wvModernHeaderV3320#wvModernHeaderV3320 #wvModern
 html body #wtLayer[data-wv-ui-modern-v3320] #wtList:not(:is(.wtShelfThemeOnV1217,.comicMdxLibraryV1466,.comicUnifiedResultsV1629,.comicMarumaruListV1666,.ililtoonListV1578,.toonkorListV1588,.newtokiListV1721,.zipInnerChaptersV1202,.fsChaptersV1204)) .wtThumbItem.comicOwnedCaptionActionsV1587 > .wvComicCardMoreV3343:not(:focus-visible){clip-path:inset(50%)!important;pointer-events:none!important;}
 #wvComicCardMenuV3343[popover]{margin:0;inset:auto;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);}
 #wvComicCardMenuV3343[popover]::backdrop{background:transparent;}
+</style>
+
+
+<style id="wvComicMenuLargeV3515">
+#wvComicCardMenuV3343.wvComicMenuLargeV3515{min-width:min(233px,calc(100vw - 24px));max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);padding:8px;border-radius:14px;font-size:21px;line-height:30px;}
+#wvComicCardMenuV3343.wvComicMenuLargeV3515 button{min-height:51px;padding:10px 14px;gap:12px;border-radius:8px;white-space:normal;overflow-wrap:anywhere;}
+#wvComicCardMenuV3343.wvComicMenuLargeV3515 hr{margin:6px 0;}
+</style>
+<style id="wvUpdateNoticeV3514">
+/* UI2 settings is a clone of the original buttons. Availability, not the old
+   session acknowledgement or one-minute timer, controls its animation. */
+@keyframes wvSettingsUpdateBlinkV3514{
+  0%,100%{background:#c52f3a;color:#fff;border-color:#b02734;box-shadow:0 0 0 transparent;}
+  50%{background:#f9d9dc;color:#9e2330;border-color:#c52f3a;box-shadow:0 0 7px #e4515a88;}
+}
+#wvCommonSettingsMenuV3279[data-open="true"][data-wv-update-ui-v3514="2"] button[data-source-id="viewerLatestVersionBtnWt"].wvCommonNewV3279{
+  animation:wvSettingsUpdateBlinkV3514 1.2s ease-in-out infinite!important;
+  font-weight:800!important;
+}
+@keyframes wvGearPulseDotV3514{0%,100%{filter:opacity(1);}50%{filter:opacity(.2);}}
+#wvModernGearV3320.wvModernUpdateV3320.wvGearPulseV3514::after{
+  animation:wvGearPulseDotV3514 1.2s ease-in-out infinite!important;
+}
+@media(prefers-reduced-motion:reduce){
+  #wvCommonSettingsMenuV3279[data-open="true"][data-wv-update-ui-v3514="2"] button[data-source-id="viewerLatestVersionBtnWt"].wvCommonNewV3279{
+    animation:none!important;background:#c52f3a!important;color:#fff!important;border-color:#b02734!important;
+  }
+  #wvModernGearV3320.wvModernUpdateV3320.wvGearPulseV3514::after{animation:none!important;}
+}
 </style>
