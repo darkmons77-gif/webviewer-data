@@ -140809,7 +140809,7 @@ function bindVideoTouchPreviewPlayV803(root, { preview, play } = {}) {
       return;
     }
 
-    if (isVideoTouchPosterControlV803(event.target, root)) {
+    if (window.WvPosterSplitMenuV3513?.videoTap(root, event.target) || isVideoTouchPosterControlV803(event.target, root)) {
       ignoreGesture = true;
       moved = true;
       return;
@@ -142856,6 +142856,15 @@ if(!videoDeferredCaptionV1365) videoBuildCaptionV1365();
         deleteVideoEntry(entry);
       });
 
+      if(!videoBadgeOnlyV1339&&!isVideoRandomCoverflowActive())card.__wvVideoManageV3513=()=> {
+        const actions=[['작품 정보 수정',()=>{stopVideoHoverPreview();openVideoDisplayEditDialog(entry);}]];
+        if(isDuplicatePendingPosterV764)actions.push(['중복품번 작품 선택',()=>{stopVideoHoverPreview();openVideoWorkDuplicateSelectorV693(entry,workMatchForOwnedPosterV764?.candidates||[]);}]);
+        if(document.body.classList.contains('videoDeleteModeV2665')){
+          actions.push(['목록에서 삭제',()=>del.click(),true]);
+          if(badgeOnV1429('delete'))actions.push(['실제 파일 삭제',()=>runActualVideoDeleteV1427({preventDefault(){},stopPropagation(){},currentTarget:{__v1427DeleteEntry:entry}}),true]);
+        }
+        return actions;
+      };
       card.append(btn, del);
       cardTargetV2021.appendChild(card);
       if(groupAheadV3419)videoGroupAheadRegisterV3419(groupAheadV3419,card,box.parentElement?.dataset.videoGroupId||'');
@@ -179373,7 +179382,7 @@ function installVideoWorldCupUi() {
   const resetNativeOpenV3237=(...args)=>IDBFactory.prototype.open.call(indexedDB,...args);
   let resetReportV3237=null, resetStartedV3237=0, resetRunningV3237=false;
   const RESET_DELETE_SOFT_MS_V3240=15000, RESET_DELETE_TOTAL_MS_V3240=180000, RESET_VERIFY_MS_V3240=5000;
-  const resetBuildV3240=()=>Number(window.viewerCurrentHtmlBuildV789)||3511;
+  const resetBuildV3240=()=>Number(window.viewerCurrentHtmlBuildV789)||3513;
   function resetLogV3237(stage, data={}){
     if(!resetReportV3237)return;
     const {ms:operationMs,...rest}=data;
@@ -188421,7 +188430,7 @@ body:has(#wtBox:is(.music-tab-active-v968,.viewer-game-active-v1057)) [data-wv-a
 (function viewerLatestVersionV788(){
   'use strict';
 
-  const VIEWER_BUILD_V789 = 3511;
+  const VIEWER_BUILD_V789 = 3513;
   // Expose the actual HTML build to the separate localhost update checker.
   window.viewerCurrentHtmlBuildV789 = VIEWER_BUILD_V789;
 
@@ -188727,13 +188736,45 @@ try {
 
   // v1461: localhost 앱은 HTML 파일을 내려받지 않고 서버가 원자적으로 교체한다.
   const LOCAL_UPDATE_ORIGIN_V1461 = 'http://127.0.0.1:18765';
-  const isLocalViewerV1461 = () => location.origin === LOCAL_UPDATE_ORIGIN_V1461;
+  const isLocalViewerV1461 = () => location.origin === LOCAL_UPDATE_ORIGIN_V1461 ||
+    (location.protocol === 'http:' && location.hostname === 'localhost' && location.port === '18765');
+
+  // v3512: the server can already have installed a new HTML while this tab
+  // still executes an earlier build. Status polling does not download anything.
+  let localAutoBusyV3512=false,localManualBusyV3512=false;
+  let localNoticeSignatureV3512='';
+  const localPromptedV3512=new Set();
+  function localNoticeVisibleV3512(el){
+    return !!el && !el.hidden && el.getAttribute('aria-hidden')!=='true' &&
+      !!el.getClientRects().length && getComputedStyle(el).visibility!=='hidden';
+  }
+  function localNoticeSafeV3512(){
+    if(document.hidden || viewerUpdateDialogOpenV788 || localManualBusyV3512)return false;
+    // The existing modal is attached to body; defer it in element-only fullscreen.
+    if(document.fullscreenElement && document.fullscreenElement!==document.documentElement)return false;
+    if(!localNoticeVisibleV3512(document.getElementById('wtLayer')))return false;
+    return !Array.from(document.querySelectorAll('#videoPlayerLayer,#comicZipLightboxV984,#imgLightboxOverlay,.mmViewerV1679,#folderImportProgressOverlay,#wv1098NoticeOverlay,#viewerLocalhostServerUpgradeV1462,[role="dialog"][aria-modal="true"]')).some(localNoticeVisibleV3512);
+  }
+  async function maybePromptLocalHtmlV3512(installed){
+    if(installed<=VIEWER_BUILD_V789 || localPromptedV3512.has(installed) || !localNoticeSafeV3512())return;
+    localPromptedV3512.add(installed);
+    const go=await showViewerUpdateDialogV789({
+      title:'새 웹뷰어 업데이트 준비 완료',
+      message:'현재 실행 중: v'+VIEWER_BUILD_V789+'\n서버에 설치됨: v'+installed,
+      notice:'새 HTML이 이미 설치되었습니다. 새 버전 열기를 누르면 새로고침합니다. 감상 중인 작품이나 진행 중인 작업이 있다면 나중에를 선택하세요.',
+      cancelText:'나중에',downloadText:'새 버전 열기'
+    });
+    if(go)location.reload();
+  }
 
   async function checkLocalhostUpdateV1461(options){
     const opt=options||{};
     const manual=opt.manual===true;
     const button=opt.button||null;
     const oldText=button?button.textContent:'';
+    if(!manual && (localAutoBusyV3512||localManualBusyV3512))return;
+    if(manual){if(localManualBusyV3512)return;localManualBusyV3512=true;}
+    else localAutoBusyV3512=true;
     if(button){button.disabled=true;button.textContent='업데이트 확인중';}
     try {
       if(!manual){
@@ -188745,16 +188786,24 @@ try {
         const localBuild=Number(status.localBuild)||VIEWER_BUILD_V789;
         const remoteBuild=Number(status.remoteBuild)||0;
         const remote=Math.max(remoteBuild,localBuild);
-        setViewerLatestBlinkV886({version:remote});
-        publishViewerServerUpdateV3282(status?.serverUpdateAvailable,status?.remoteServerVersion,'local-status');
-        if (status?.serverUpdateAvailable === true) {
+        if(localManualBusyV3512)return;
+        const signature=[remote,status?.serverUpdateAvailable,status?.remoteServerVersion].join('|');
+        // Do not restart the one-minute blink on every poll.
+        if(signature!==localNoticeSignatureV3512){
+          localNoticeSignatureV3512=signature;
+          setViewerLatestBlinkV886({version:remote});
+          publishViewerServerUpdateV3282(status?.serverUpdateAvailable,status?.remoteServerVersion,'local-status');
+          if (status?.serverUpdateAvailable === true) {
           ['viewerLatestVersionBtnWt','viewerLatestVersionBtn'].forEach(id=>{
             const btn=document.getElementById(id);
             if (!btn) return;
             btn.classList.add('viewerLatestUpdateBlinkV886');
             btn.title='새 로컬호스트 서버 '+String(status.remoteServerVersion||'')+'이 있습니다. 버튼으로 다운로드·검증 후 설치할 수 있습니다.';
           });
+          }
         }
+        // Compare with the running HTML, even when updateAvailable is false.
+        void maybePromptLocalHtmlV3512(localBuild);
         return;
       }
       markViewerLatestSessionAcknowledgedV889();
@@ -188807,7 +188856,8 @@ try {
       }
       const installed=Number(status?.localBuild)||VIEWER_BUILD_V789;
       const remote=Number(status?.remoteBuild)||0;
-      const changed=installed>VIEWER_BUILD_V789 || /^HTML 자동 교체 완료/.test(String(status?.lastResult||''));
+      const changed=installed>VIEWER_BUILD_V789;
+      if(changed)localPromptedV3512.add(installed);
       const newerRemote=remote>installed;
       const localText='현재 설치: v'+installed+'\nGitHub 확인: '+(remote?'v'+remote:'확인되지 않음');
       const additional=status?.lastResult?('\n'+status.lastResult):'';
@@ -188838,6 +188888,8 @@ try {
         });
       }
     }finally{
+      if(manual)localManualBusyV3512=false;
+      else localAutoBusyV3512=false;
       if(button){button.disabled=false;button.textContent=oldText||'최신버전';}
     }
   }
@@ -189275,6 +189327,12 @@ try {
     // v888: HTML을 열면 실행 위치(file:// / GitHub Pages)에 관계없이 최신버전을 자동 확인한다.
     // 새 버전이 있어도 자동 팝업은 띄우지 않고 "최신버전" 버튼을 최대 1분 동안만 깜빡이게 한다.
     setTimeout(() => runViewerLatestCheckV789({ manual:false }), 2500);
+    if(isLocalViewerV1461()){
+      const poll=()=>{if(!document.hidden)void runViewerLatestCheckV789({manual:false});};
+      setInterval(poll,60000);
+      document.addEventListener('visibilitychange',poll);
+      document.addEventListener('fullscreenchange',poll);
+    }
   }
 
   window.checkViewerLatestVersionV789 = () => runViewerLatestCheckV789({ manual:true });
@@ -282483,7 +282541,7 @@ function init(){
        const pressed=id==='ratingToggleWt'?!document.body.classList.contains('hide-ratings'):(source.getAttribute('aria-pressed')==='true'||source.getAttribute('aria-expanded')==='true'||source.getAttribute('aria-selected')==='true'||['active','on','selected','is-active','is-on'].some(c=>source.classList.contains(c)));
        const news=id==='viewerLatestVersionBtnWt'?messages:[];
        return {b,id,hidden,disabled,pressed,news:news.length>0,title:news.length?news.join(' / ')+' · 클릭하여 업데이트 확인':source.title||label,status:source.dataset.permissionState||source.dataset.imageFolderState||'',text:(id==='httpsBypassControlV1943'||id==='videoImageFolderConnectV953'||id==='viewerLatestVersionBtnWt'&&disabled)?source.textContent.trim():label};});
-     return {items,versionText:(build?.textContent||'버전 4.1(빌드'+(window.viewerCurrentHtmlBuildV789||3511)+')').replace(/\s*모드\s*:\s*$/,'').trim(),versionTitle:build?.title||''};
+     return {items,versionText:(build?.textContent||'버전 4.1(빌드'+(window.viewerCurrentHtmlBuildV789||3513)+')').replace(/\s*모드\s*:\s*$/,'').trim(),versionTitle:build?.title||''};
    });
    gearPhaseV3396('writeMenu',()=>{putPropV3396(version,'textContent',snapshot.versionText);putPropV3396(version,'title',snapshot.versionTitle);syncChoices();
      for(const v of snapshot.items){const {b}=v;putPropV3396(b,'hidden',v.hidden);if(v.hidden)continue;putPropV3396(b,'disabled',v.disabled);putPropV3396(b,'title',v.title);toggleV3396(b,'active',v.pressed);if(v.id==='ratingToggleWt')putAttrV3396(b,'aria-pressed',String(v.pressed));toggleV3396(b,'wvCommonNewV3279',v.news);putAttrV3396(b,'data-status',v.status);putPropV3396(b,'textContent',v.text);}
@@ -283688,14 +283746,21 @@ html body #wtLayer[data-wv-ui-modern-v3320]:not([data-wv-css-shelf-v2623]):is([d
 <script id="wvComicCardMenuScriptV3343">
 (()=>{'use strict';
  let menu=null,anchor=null,card=null;
- function close(restore=false){if(anchor){anchor.setAttribute('aria-expanded','false');if(restore&&anchor.isConnected)anchor.focus({preventScroll:true});}if(menu){menu.hidden=true;menu.replaceChildren();}anchor=null;card=null;}
+ function close(restore=false){const prev=anchor;anchor=null;card=null;if(prev)prev.setAttribute('aria-expanded','false');if(menu){try{if(menu.matches(':popover-open'))menu.hidePopover();}catch(_){}menu.hidden=true;menu.replaceChildren();menu.removeAttribute('popover');menu.style.transform='';if(menu.parentNode!==document.body)document.body.appendChild(menu);}if(restore&&prev?.isConnected)prev.focus({preventScroll:true});}
  function ensure(){if(menu)return menu;menu=document.createElement('div');menu.id='wvComicCardMenuV3343';menu.hidden=true;menu.setAttribute('role','menu');menu.setAttribute('aria-label','작품 관리');document.body.appendChild(menu);return menu;}
- function open(btn){if(anchor===btn){close(true);return;}close();const wrap=btn.closest('.wtThumbItem,.cuRecentCardV1633');const layer=btn.closest('#wtLayer[data-wv-ui-modern-v3320]');if(!wrap||!layer||getComputedStyle(btn).display==='none')return;
+ function open(btn,split=false){if(anchor===btn){close(true);return;}close();const wrap=btn.closest('.wtThumbItem,.cuRecentCardV1633,.videoCard');const layer=btn.closest('#wtLayer[data-wv-ui-modern-v3320]');if(!wrap||!layer||(!split&&getComputedStyle(btn).display==='none'))return;
   anchor=btn;card=wrap;const panel=ensure();const styles=getComputedStyle(layer);const white=document.documentElement.dataset.wvBaseThemeV3290==='white';
   for(const [k,v] of Object.entries({text:styles.getPropertyValue('--wv-modern-rail-text').trim()||(white?'#1d2331':'#dce6f3'),edge:styles.getPropertyValue('--wv-modern-rail-edge').trim()||(white?'#dce3ec':'#45576c'),hover:styles.getPropertyValue('--wv-modern-rail-hover').trim()||(white?'#e9eff7':'#29384b'),surface:white?'#fff':'#202b39',danger:white?'#a32232':'#ffb2bd'}))panel.style.setProperty('--'+k,v);
   const find=s=>wrap.querySelector(':scope > '+s);
   const add=(label,target,danger=false)=>{if(!target)return;const b=document.createElement('button');b.type='button';b.setAttribute('role','menuitem');b.textContent=label;if(danger)b.dataset.danger='1';b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();const valid=card===wrap&&wrap.isConnected&&target.isConnected;close();if(valid&&!target.disabled)target.click();});panel.appendChild(b);};
-  if(wrap.classList.contains('cuRecentCardV1633')){
+  if(wrap.__wvVideoManageV3513){
+    const actions=wrap.__wvVideoManageV3513();
+    for(const [label,action,danger] of actions){
+      if(danger&&!panel.querySelector('hr'))panel.appendChild(document.createElement('hr'));
+      const b=document.createElement('button');b.type='button';b.setAttribute('role','menuitem');b.textContent=label;if(danger)b.dataset.danger='1';
+      b.onclick=e=>{e.preventDefault();e.stopPropagation();const valid=card===wrap&&wrap.isConnected;close();if(valid)action();};panel.appendChild(b);
+    }
+  }else if(wrap.classList.contains('cuRecentCardV1633')){
     const actions=wrap.querySelector(':scope > .cuActionsV1614');
     const resume=actions?.querySelector('.cuNameBtnV1610'),info=actions?.querySelector('.cuHitomiInfoV1788'),save=actions?.querySelector('.cuHitomiSaveV1615'),erase=actions?.querySelector('.cuEraseV2493');
     if(resume&&!resume.disabled)add('이어서 보기 / 파일 열기',resume);
@@ -283712,9 +283777,63 @@ html body #wtLayer[data-wv-ui-modern-v3320]:not([data-wv-css-shelf-v2623]):is([d
   if(!document.body.classList.contains('hide-dels')){const del=find('.wtThumbDel'),actual=find('.comicOwnedActualDeleteV1822');if((del&&del.style.display!=='none')||actual){panel.appendChild(document.createElement('hr'));if(del&&del.style.display!=='none')add('목록에서 삭제',del,true);if(actual)add('실제 파일 삭제',actual,true);}}
   }
   if(!panel.childElementCount){close();return;}
-  panel.hidden=false;btn.setAttribute('aria-expanded','true');panel.style.left='6px';panel.style.top='6px';const r=btn.getBoundingClientRect(),w=panel.offsetWidth,h=panel.offsetHeight;panel.style.left=Math.max(6,Math.min(innerWidth-w-6,r.right-w))+'px';panel.style.top=Math.max(6,Math.min(innerHeight-h-6,r.bottom+5+h<=innerHeight?r.bottom+5:r.top-h-5))+'px';panel.querySelector('button')?.focus({preventScroll:true});
+  panel.hidden=false;btn.setAttribute('aria-expanded','true');
+  if(split){
+    panel.style.left='50%';panel.style.top='50%';panel.style.transform='translate(-50%,-50%)';
+    if(typeof panel.showPopover==='function'){try{panel.setAttribute('popover','manual');panel.showPopover();}catch(_){panel.removeAttribute('popover');}}
+    else if(document.fullscreenElement){document.fullscreenElement.appendChild(panel);}
+  }else{
+    panel.style.left='6px';panel.style.top='6px';const r=btn.getBoundingClientRect(),w=panel.offsetWidth,h=panel.offsetHeight;panel.style.left=Math.max(6,Math.min(innerWidth-w-6,r.right-w))+'px';panel.style.top=Math.max(6,Math.min(innerHeight-h-6,r.bottom+5+h<=innerHeight?r.bottom+5:r.top-h-5))+'px';
+  }
+  panel.querySelector('button')?.focus({preventScroll:true});
  }
- document.addEventListener('click',e=>{const btn=e.target.closest?.('.wvComicCardMoreV3343');if(btn){e.preventDefault();e.stopPropagation();open(btn);return;}if(anchor&&!menu?.contains(e.target))close();},true);
+ // v3513: delegated hit testing, no permanent overlay or per-poster layout.
+ const excluded='.wtShelfThemeOnV1217,.comicMdxLibraryV1466,.comicUnifiedResultsV1629,.comicMarumaruListV1666,.ililtoonListV1578,.toonkorListV1588,.newtokiListV1721,.zipInnerChaptersV1202,.fsChaptersV1204';
+ const controls='a,button,input,select,textarea,[contenteditable=true],[role=button],[role=link],[tabindex],.wtAuthorChip,.wtTagChip,.wtHitomiLink,.wtKoneLink,.wvComicCaptionFolderV3431,.videoCaptionTagLink,.videoCaptionActressLink,.videoCaptionActressMore,.videoCaptionCodeLink,.videoCaptionFolderName,.videoWorkRating,.videoPosterBadge,.videoCodeBadge,.videoExtFpsGroup,.videoFpsBadge,.videoOnlinePosterControls,.videoWorkDuplicateBadgeV693,.videoWorkDuplicateBadgeV767';
+ function context(t){
+   const wrap=t?.closest?.('.wtThumbItem.comicOwnedCaptionActionsV1587,.videoCard');
+   if(!wrap||!wrap.closest('#wtLayer[data-wv-ui-modern-v3320] #wtList'))return null;
+   const list=wrap.closest('#wtList');if(list.matches(excluded))return null;
+   const video=wrap.classList.contains('videoCard');
+   if(video&&(!wrap.__wvVideoManageV3513||wrap.classList.contains('videoMissingCard')||window.isVideoRandomCoverflowActive?.()))return null;
+   const root=wrap.querySelector(video?':scope > .videoCardBtn > .videoPosterWrap':':scope > .wtThumbBtn');
+   const poster=video?root:root?.querySelector(':scope > .wtThumbImgWrap');
+   const caption=wrap.querySelector(video?':scope > .videoCardBtn > .videoCardCaption':':scope > .wtThumbBtn > .wtThumbCap');
+   const trigger=video?root:wrap.querySelector(':scope > .wvComicCardMoreV3343');
+   if(!root||!poster||!trigger)return null;
+   return {wrap,root,poster,caption,trigger,video};
+ }
+ function hit(t,y){
+   const c=context(t);if(!c)return null;
+   const insideCaption=c.caption?.contains(t);
+   if(!insideCaption&&!c.poster.contains(t))return null;
+   // Walk every ancestor to preserve embedded controls, even inside the main button.
+   for(let n=t;n&&n!==c.root&&n!==c.wrap;n=n.parentElement)if(n.matches?.(controls))return null;
+   const r=c.poster.getBoundingClientRect();if(!r.height)return null;
+   return {...c,lower:!!insideCaption||y>=r.top+r.height*.7};
+ }
+ let press=null;
+ window.addEventListener('pointerdown',e=>{
+   press=null;if(!e.isPrimary||e.button!==0)return;
+   const c=hit(e.target,e.clientY);if(c)press={wrap:c.wrap,id:e.pointerId,x:e.clientX,y:e.clientY,lower:c.lower,moved:false,at:Date.now()};
+ },{capture:true,passive:true});
+ window.addEventListener('pointermove',e=>{if(press&&e.pointerId===press.id&&Math.hypot(e.clientX-press.x,e.clientY-press.y)>9)press.moved=true;},{capture:true,passive:true});
+ window.addEventListener('pointercancel',e=>{if(press&&e.pointerId===press.id)press.moved=true;},{capture:true,passive:true});
+ window.addEventListener('scroll',()=>{if(press)press.moved=true;},{capture:true,passive:true});
+ window.addEventListener('dragstart',()=>{if(press)press.moved=true;},{capture:true,passive:true});
+ window.addEventListener('click',e=>{
+   if(!e.isTrusted||e.detail===0)return;
+   const c=hit(e.target,e.clientY);const p=press;press=null;if(!c)return;
+   if(!p||p.wrap!==c.wrap||p.moved||p.lower!==c.lower||Math.hypot(e.clientX-p.x,e.clientY-p.y)>9||Date.now()-p.at>850){e.preventDefault();e.stopImmediatePropagation();return;}
+   if(!c.lower)return;
+   e.preventDefault();e.stopImmediatePropagation();
+   if(c.video)try{stopVideoHoverPreview();}catch(_){}
+   if(anchor===c.trigger)close();else open(c.trigger,true);
+ },true);
+ window.WvPosterSplitMenuV3513={videoTap(root,t){const c=hit(t,0);return !!(c?.video&&c.root===root);}};
+ document.addEventListener('click',e=>{const btn=e.target.closest?.('.wvComicCardMoreV3343');if(btn){e.preventDefault();e.stopPropagation();open(btn,!!context(btn));return;}if(anchor&&!menu?.contains(e.target))close();},true);
+ document.addEventListener('keydown',e=>{if(e.key!=='ContextMenu'&&!(e.key==='F10'&&e.shiftKey))return;const c=context(e.target);if(!c||e.target!==c.root&&e.target!==c.trigger)return;e.preventDefault();e.stopImmediatePropagation();open(c.trigger,true);},true);
+ document.addEventListener('fullscreenchange',()=>close());
  document.addEventListener('keydown',e=>{if(!anchor)return;if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close(true);return;}if(!menu?.contains(e.target))return;const buttons=Array.from(menu.querySelectorAll('button'));let i=buttons.indexOf(document.activeElement);if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();buttons[(i+(e.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length]?.focus();}else if(e.key==='Tab')close();},true);
  window.addEventListener('resize',()=>close());document.addEventListener('scroll',e=>{if(anchor&&!menu?.contains(e.target))close();},true);
 })();
@@ -285642,4 +285761,21 @@ html body #wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtBox#wtB
 /* As with the old fullscreen list, preserve the ordinary grid's own padding
    overrides. The base fullscreen padding is only a fallback. */
 #wtBox:fullscreen > #wtList{padding:12px!important;}
+</style>
+
+<style id="wvChristmasUpdateBadgeV3512">
+html[data-wv-christmas-v3462] #wvModernHeaderV3320#wvModernHeaderV3320 #wvModernGearV3320.wvModernUpdateV3320::after{
+  content:''!important;position:absolute!important;top:0!important;right:0!important;
+  width:12px!important;height:12px!important;box-sizing:border-box!important;
+  border:2px solid #fff!important;border-radius:50%!important;background:#ed3737!important;
+  box-shadow:0 0 0 1px #7b1820,0 1px 5px #0009!important;
+  opacity:1!important;z-index:10!important;pointer-events:none!important;
+}
+</style>
+
+<style id="wvPosterSplitMenuV3513">
+/* Preserve the original overflow trigger for keyboard users, hide it from pointer UI. */
+html body #wtLayer[data-wv-ui-modern-v3320] #wtList:not(:is(.wtShelfThemeOnV1217,.comicMdxLibraryV1466,.comicUnifiedResultsV1629,.comicMarumaruListV1666,.ililtoonListV1578,.toonkorListV1588,.newtokiListV1721,.zipInnerChaptersV1202,.fsChaptersV1204)) .wtThumbItem.comicOwnedCaptionActionsV1587 > .wvComicCardMoreV3343:not(:focus-visible){clip-path:inset(50%)!important;pointer-events:none!important;}
+#wvComicCardMenuV3343[popover]{margin:0;inset:auto;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);}
+#wvComicCardMenuV3343[popover]::backdrop{background:transparent;}
 </style>
