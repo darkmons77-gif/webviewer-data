@@ -1506,11 +1506,21 @@ html body #wvFireworks3673 .ny-program select{position:absolute;inset:0;width:10
   let press=null,tail=null,nativeDrag=false;
   const listen=(type,fn)=>window.addEventListener(type,fn,{capture:true,passive:true});
   const moved=(p,e)=>{const dx=e.clientX-p.x,dy=e.clientY-p.y;return dx*dx+dy*dy>=p.limit*p.limit;};
+  // Even a short move across the edge can target the backdrop as the
+  // common ancestor of the pressed and released elements. Skip layout
+  // checks on normal clicks, pointer moves, and releases after long drags.
+  function crossedBackdrop(a,b){
+    if(!a||!b||a===b)return false;
+    const outer=a.contains?.(b)?a:b.contains?.(a)?b:null;
+    if(!outer?.matches||outer.matches('button,a,input,label,select,textarea,[role="button"]'))return false;
+    return outer.matches('dialog,[role="dialog"],[aria-modal="true"]')||getComputedStyle(outer).position==='fixed';
+  }
+  const dragged=(p,e)=>p.dragged||nativeDrag||moved(p,e)||crossedBackdrop(p.target,e.target);
   const arm=()=>{tail={until:performance.now()+800};};
   listen('pointerdown',e=>{
     if(!e.isTrusted||!e.isPrimary||e.button!==0)return;
     tail=null;nativeDrag=false;
-    press={id:e.pointerId,x:e.clientX,y:e.clientY,limit:e.pointerType==='touch'?12:8,dragged:false};
+    press={id:e.pointerId,target:e.target,x:e.clientX,y:e.clientY,limit:e.pointerType==='touch'?12:8,dragged:false};
   });
   listen('pointermove',e=>{
     if(!press||e.pointerId!==press.id||press.dragged)return;
@@ -1518,12 +1528,12 @@ html body #wvFireworks3673 .ny-program select{position:absolute;inset:0;width:10
   });
   listen('pointerup',e=>{
     if(!press||e.pointerId!==press.id||e.button!==0)return;
-    if(press.dragged||moved(press,e)||nativeDrag)arm();
+    if(dragged(press,e))arm();
     press=null;
   });
   listen('pointercancel',e=>{
     if(!press||e.pointerId!==press.id)return;
-    if(press.dragged||nativeDrag)arm();
+    arm();
     press=null;
   });
   listen('dragstart',e=>{
@@ -1532,14 +1542,25 @@ html body #wvFireworks3673 .ny-program select{position:absolute;inset:0;width:10
   listen('dragend',e=>{
     if(e.isTrusted&&nativeDrag){arm();nativeDrag=false;press=null;}
   });
-  window.addEventListener('blur',window.__wvCallback3614(()=>{press=null;tail=null;nativeDrag=false;},"event blur callback",208),true);
-  window.addEventListener('click',window.__wvCallback3614(e=>{
-    if(!tail||!e.isTrusted||e.detail===0||e.button!==0)return;
+  // Element blur is common between pointerdown and pointerup (e.g. selecting
+  // text). Never reset the gesture on those focus changes. A real window
+  // blur interrupts the press even if release occurs after focus returns.
+  window.addEventListener('blur',e=>{
+    if(e.target===window&&press){press.dragged=true;press.target=null;}
+  });
+  window.addEventListener('click',e=>{
+    if(!e.isTrusted||e.detail===0||e.button!==0)return;
+    // A release outside the document can skip pointerup in this window.
+    if(press&&(e.pointerId==null||e.pointerId===press.id)){
+      if(dragged(press,e))arm();
+      press=null;
+    }
+    if(!tail)return;
     const active=performance.now()<=tail.until;
     tail=null;
     if(!active)return;
     e.preventDefault();e.stopImmediatePropagation();
-  },"event click callback",209),{capture:true,passive:false});
+  },{capture:true,passive:false});
 })();
 </script>
 <script id="wvScopedCssStateV2623">
@@ -21645,46 +21666,93 @@ function setComicCaptionFolderV3431(cap,value){
 
 let posterResize3632;
 const posterWidth3639=new WeakMap();
-// Measure text off the document. The browser ellipsizes the last line only,
-// leaving the independent favorite button in the same flex row.
+// Fit the title without reading layout from individual cards. The last line
+// reserves room for the heart. The information overlay has no heart in its row.
 const posterLines3633=(()=>{
  const cache=new Map();
- let ctx;
- function lines(text,width,size){
-   const key=size+'|'+width+'|'+text;
+ let ctx,segmenter;
+ function letters(text){
+   if(!/[\u0300-\u036f\u200d\ufe0f\uD800-\uDBFF\u1100-\u11ff]/u.test(text)&&!/\p{Extended_Pictographic}/u.test(text))return Array.from(text);
+   if(typeof Intl.Segmenter!=='function')return Array.from(text);
+   segmenter??=new Intl.Segmenter(undefined,{granularity:'grapheme'});
+   return Array.from(segmenter.segment(text),s=>s.segment);
+ }
+ // When a file has long translation credits after an episode number, keep
+ // the episode in the compact label. The tooltip always uses the full title.
+ function episodeTitle(text){
+   const withoutTags=text.replace(/(?:\s*(?:\(\d{6,8}\)|\[[^\]]{1,64}\]))+(?:\s*[-–—]\s*[^/]+)?$/u,'').trimEnd();
+   return withoutTags!==text&&/(?:\d\s*(?:화|회|권|장|편|부|話|巻|集)?|[상중하전후]편)$/u.test(withoutTags)?withoutTags:text;
+ }
+ function lines(text,width,size,mode='cover'){
+   const key=mode+'|'+size+'|'+width+'|'+text;
    const saved=cache.get(key);if(saved)return saved;
    if(ctx===undefined){
      try{ctx=new OffscreenCanvas(1,1).getContext('2d')}catch{ctx=null}
+     if(!ctx)try{ctx=document.createElement('canvas').getContext('2d')}catch{ctx=null}
    }
    if(ctx)ctx.font='700 '+size+'px WebViewerNotoCJK,sans-serif';
    const measure=t=>ctx?ctx.measureText(t).width:Array.from(t).length*size;
-   let rest=text.replace(/\s+/gu,' ').trim();
-   const out=[],room=Math.max(1,width-2),heart=Math.ceil(size*1.62);
-   for(let row=0;row<2&&rest;row++){
-     const chunk=rest.slice(0,256);
-     if(chunk===rest&&measure(chunk)+heart<=room)break;
-     const a=Array.from(chunk);
-     if(a.length<2)break;
-     let lo=1,hi=a.length;
+   const info=mode==='small'||mode==='info',limit=info?(mode==='small'?1:2):3;
+   const room=Math.max(1,width-2),last=Math.max(1,room-(info?0:Math.ceil(size*1.62)));
+   const full=text.replace(/\s+/gu,' ').trim();
+   function fit(a,space,back=false){
+     let lo=0,hi=a.length+1;
      while(lo+1<hi){
        const mid=(lo+hi)>>1;
-       if(measure(a.slice(0,mid).join(''))<=room)lo=mid;else hi=mid;
+       if(measure((back?a.slice(-mid):a.slice(0,mid)).join(''))<=space)lo=mid;else hi=mid;
      }
-     // Prefer a word boundary; avoid a lone closing bracket or punctuation.
-     const gap=a.lastIndexOf(' ',lo);
-     if(gap>=Math.ceil(lo*.55))lo=gap;
-     while(lo>1&&/^[.,!?、。，！？」)\]]$/u.test(a[lo]))lo--;
-     const line=a.slice(0,lo).join('');
-     out.push(line.trimEnd());rest=rest.slice(line.length).trimStart();
+     return lo;
    }
-   out.push(rest);
+   function wrap(value){
+     let rest=value;
+     const out=[];
+     while(out.length<limit-1&&rest){
+       if(rest.length<256&&measure(rest)<=last)break;
+       const a=letters(rest.slice(0,256));
+       if(a.length<2)break;
+       let n=Math.min(a.length-1,Math.max(1,fit(a,room)));
+       const gap=a.lastIndexOf(' ',n);
+       if(gap>=Math.ceil(n*.55))n=gap;
+       // Keep an episode such as 12화 or 01~05권 together at a line break.
+       else if(mode!=='shelf'&&n<a.length&&/[\d~～〜–-]/u.test(a[n-1])&&/[\d~～〜–화회편권장부話巻集-]/u.test(a[n])){
+         let first=n-1;
+         while(first>0&&/[\d.~～〜–第제-]/u.test(a[first-1]))first--;
+         if(first>0)n=first;
+       }
+       while(n>1&&/^[.,!?、。，！？」)\]]$/u.test(a[n]))n--;
+       const line=a.slice(0,n).join('');
+       out.push(line.trimEnd());rest=rest.slice(line.length).trimStart();
+     }
+     out.push(rest);return out;
+   }
+   let out=wrap(full);
+   if(mode!=='shelf'&&out.length===limit&&measure(out.at(-1))>last){
+     const compact=episodeTitle(full);
+     if(compact!==full)out=wrap(compact);
+     const rest=out.at(-1);
+     if(compact===full||measure(rest)>last){
+       const a=letters(rest),available=last-measure('…');
+       let prefix='';
+       if(limit===1){
+         const ep=rest.match(/(?:第|제)?\s*\d{1,5}(?:\.\d+)?(?:\s*[~～〜–-]\s*\d{1,5})?\s*(?:화|회|권|장|편|부|話|巻|集)?$/u)?.[0]?.trim();
+         const budget=Math.min(available*.55,available-(ep?measure(ep):0));
+         prefix=a.slice(0,fit(a,budget)).join('').trimEnd();
+       }
+       const n=fit(a,available-measure(prefix),true);
+       let suffix=n?a.slice(-n).join('').trimStart():'';
+       const space=suffix.indexOf(' ');
+       if(n<a.length&&a[a.length-n-1]!==' '&&space>0&&space<=suffix.length*.4)
+         suffix=suffix.slice(space+1);
+       out[out.length-1]=prefix+'…'+suffix;
+     }
+   }
    if(cache.size>=512)cache.delete(cache.keys().next().value);
    cache.set(key,out);return out;
  }
  document.fonts?.addEventListener?.('loadingdone',()=>cache.clear());
  return lines;
 })();
-function mountTitle3632(wrap,cap,original,value,display,geometry3639=null){
+function mountTitle3632(wrap,cap,original,value,display,geometry3639=null,shelf=false){
  const layer=document.createElement('div');
  layer.className='posterTitle3632';
  const widthProbe=document.createElement('i');
@@ -21717,7 +21785,7 @@ function mountTitle3632(wrap,cap,original,value,display,geometry3639=null){
  function paint(){
    if(!width)return;
    const size=Math.min(16,Math.max(11,Math.round((width+16)*.093)));
-   const rows=posterLines3633(title,width,size);
+   const rows=posterLines3633(title,width,size,shelf?'shelf':'cover');
    layer.style.setProperty('--titleSize3632',size+'px');
    body.textContent=rows.slice(0,-1).join('\n');
    end.textContent=rows[rows.length-1];
@@ -23240,7 +23308,7 @@ cap.addEventListener('click', (e) => {
       moreV3343.textContent='⋮';moreV3343.title='작품 메뉴';
       moreV3343.setAttribute('aria-label','작품 메뉴');moreV3343.setAttribute('aria-haspopup','menu');moreV3343.setAttribute('aria-expanded','false');
       wrap.appendChild(moreV3343);
-      mountTitle3632(wrap,cap,comicOwnedBookmarkBtnV1587,value,display,cachedPosterGeometryV3395);
+      mountTitle3632(wrap,cap,comicOwnedBookmarkBtnV1587,value,display,cachedPosterGeometryV3395,box.classList.contains('wtShelfThemeOnV1217'));
       if(recycle3671){
         Object.assign(parts3671,{wrap,btn,more:moreV3343,bm:comicOwnedBookmarkBtnV1587});
         posterShells3671.set(wrap,parts3671);
@@ -145536,7 +145604,7 @@ function installVideoWorldCupUi() {
   const resetNativeOpenV3237=(...args)=>IDBFactory.prototype.open.call(indexedDB,...args);
   let resetReportV3237=null, resetStartedV3237=0, resetRunningV3237=false;
   const RESET_DELETE_SOFT_MS_V3240=15000, RESET_DELETE_TOTAL_MS_V3240=180000, RESET_VERIFY_MS_V3240=5000;
-  const resetBuildV3240=()=>Number(window.viewerCurrentHtmlBuildV789)||3728;
+  const resetBuildV3240=()=>Number(window.viewerCurrentHtmlBuildV789)||3734;
   function resetLogV3237(stage, data={}){
     if(!resetReportV3237)return;
     const {ms:operationMs,...rest}=data;
@@ -154723,7 +154791,7 @@ body:is([data-wv-other3671],#wtBox.music-tab-active-v968) [data-wv-auto-video-pr
 (function viewerLatestVersionV788(){
   'use strict';
 
-  const VIEWER_BUILD_V789 = 3728;
+  const VIEWER_BUILD_V789 = 3734;
   // Expose the actual HTML build to the separate localhost update checker.
   window.viewerCurrentHtmlBuildV789 = VIEWER_BUILD_V789;
 
@@ -155430,7 +155498,7 @@ try {
 
   // Keep the newest entry embedded for offline startup.
   function collectViewerChangeLogV822(){
-    return [{build:3728,detail:"책장모드 나무 무늬에서 오른쪽 옵션 제목과 선택되지 않은 버튼의 글자색과 그림자를 왼쪽 레일의 글자 대비 설정에 맞췄습니다."},{build:3727,detail:"폭죽쇼 첫 인사를 ‘지난 한 해 정말 수고많으셨습니다.’로 수정했습니다."},{build:3726,detail:"만화 책장모드의 나무·다크·라이트 무늬에서 사이드 메뉴의 옵션 묶음 배경을 투명하게 바꾸고 테두리만 남겼습니다. 버튼 색은 그대로 유지합니다."},{build:3725,detail:"히토미 개별검색에서 [이름] 형식은 작가와 그룹을 각각 검색합니다. 같은 작품번호는 후보에 한 번만 표시합니다."},{build:3724,detail:"히토미 개별정보 검색에서 한 작품만 열어도 현재 작품 삭제를 사용할 수 있습니다. 삭제하면 검색창이 닫히고 작품목록이 갱신됩니다."},{build:3723,detail:"히토미 개별검색에서 작가·그룹도 반영을 누르면 선택한 후보에 없는 작가나 그룹은 미정으로 표시합니다."},{build:3722,detail:"히토미 연속 개별검색에서 패스 옆의 현재 작품 삭제를 누르면 목록에서만 삭제하거나 원본 ZIP·CBZ까지 삭제할 수 있습니다. 삭제를 마치면 다음 작품으로 넘어갑니다."},{build:3721,detail:"만화 다중 선택에서 히토미 개별정보 검색을 열면 파일명 변경 또는 패스로 다음 작품을 이어서 검토할 수 있습니다. 검색 후보는 한국어와 일본어만 표시합니다."},{build:3720,detail:"내 만화의 작가·그룹 이름은 띄어쓰기와 대소문자가 달라도 함께 검색됩니다. 왼쪽 목록에서는 한 줄로 모아 보유 작품 수를 합산합니다."},{build:3719,detail:"두 작품 뷰어의 페이지 편집에서 상대편 이미지를 현재 장 앞뒤에 삽입하거나 현재 장을 삭제할 수 있습니다. 비교창에서 작품별 실행 취소와 다시 실행을 지원합니다."},{build:3718,detail:"두 작품 뷰어에서 편집한 장을 기존 ZIP·CBZ 또는 이미지 폴더의 원본 파일에 저장할 수 있습니다. 저장할 작품과 페이지를 확인한 뒤 진행하세요."},{build:3717,detail:"두 작품 뷰어에서 같은 위치를 도장으로 복사하거나 현재 장 전체를 교체할 수 있습니다. 큰 이미지 해상도에 맞춰 작업하고 PNG 한 장 또는 작품의 전체 이미지가 담긴 새 압축파일을 저장합니다."},{build:3716,detail:"작품목록에서 두 작품을 선택하면 하단의 두 작품 뷰어로 나란히 볼 수 있습니다. 첫 번째 선택은 왼쪽, 두 번째 선택은 오른쪽에 열리고 닫은 뒤에도 선택이 유지됩니다."},{build:3715,detail:"히토미 개별정보 검색의 후보 목록 높이를 80px 늘려 기본 크기에서 세 줄까지 한눈에 볼 수 있습니다."},{build:3714,detail:"히토미 개별정보 검색에서 각 후보를 온라인 뷰어로 열거나 다운로드할 수 있습니다. 후보별 뷰어와 저장 버튼은 파일명 변경 대상과 편집 내용을 그대로 유지합니다."},{build:3713,detail:"히토미 개별정보 검색에서 현재 ZIP·CBZ와 오른쪽 후보를 두 작품 비교로 나란히 볼 수 있습니다. 각 작품의 페이지를 따로 맞춘 뒤 양쪽을 함께 넘길 수 있습니다."},{build:3712,detail:"히토미 개별정보 검색에서 언어별 제목을 따로 비교하고 1과 01을 같은 권수로 인식합니다. 후보를 선택한 뒤 한글 제목을 파일명에 반영하거나 원래 제목으로 되돌릴 수 있습니다."},{build:3711,detail:"히토미 개별정보 검색의 파일명 변경에 기존 실제 ZIP·CBZ 파일 변경 확인창을 연결했습니다. 폴더 쓰기 권한이 있으면 추가 요청 없이 진행하고, 권한이 필요할 때만 진행 버튼에서 브라우저에 요청합니다."},{build:3710,detail:"화이트·크리스마스·2027 테마에서 히토미 검색 제목, 출처와 언어, 검색 상태, 결과 없음 및 오류 안내의 글자 대비를 높였습니다. 긴 상태 문구는 화면 폭에 맞춰 줄바꿈합니다."},{build:3709,detail:"히토미 개별정보 검색에서 변경 확정을 누르면 바로 폴더 쓰기 권한을 요청하도록 수정했습니다. 검색 후보의 표지와 글자가 다음 줄에 겹치지 않도록 목록 높이도 조정했습니다."},{build:3708,detail:"히토미 일반 저장에서 실패한 페이지만 최대 5회 재수신합니다. 만화 ZIP·CBZ 포스터 메뉴에 히토미 개별정보 검색을 추가했습니다. 현재 작품과 검색 후보의 표지·제목·작가·그룹을 비교한 후, 선택한 번호를 넣어 실제 파일명을 변경할 수 있습니다."},{build:3707,detail:"새해 폭죽 3번 기억의 별빛을 14초, 6번 새해의 축복을 15초로 조정했습니다. 히토미 온라인에서 저장을 마친 작품은 폴더 전체 검색 없이 보유중으로 표시합니다. 등록된 만화 폴더 안에 저장하면 해당 작품도 목록에 바로 추가됩니다."},{build:3706,detail:"한국 시간 2027년 2월 1일 0시부터 새해 폭죽쇼가 자동 재생되지 않습니다. 공용 설정의 폭죽쇼 보기로는 계속 재생할 수 있습니다."},{build:3705,detail:"업데이트 후 웹뷰어를 처음 열면 새해 불꽃쇼가 한 번 나옵니다. 한국 시간 12월 31일 23시 59분부터 1월 1일 0시 1분 직전까지 웹뷰어를 열어 두면 한 번 더 재생됩니다. 두 시점이 겹치면 한 번만 나옵니다."},{build:3704,detail:"2번 불꽃쇼를 9초로 단축했습니다. 4번은 하트가 4초 먼저 피어나고 모양이 완성된 뒤 소원 문구가 나옵니다. 무작위로 등장하던 양 불꽃을 제거했습니다."},{build:3703,detail:"새해 불꽃쇼가 일곱 장면으로 이어집니다. 4번은 보랏빛에서 분홍빛으로 피어나는 하트, 5번은 황금빛 폭포 뒤에 온 하늘이 붉게 물드는 불꽃입니다."},{build:3702,detail:"2027년 테마에서 창 맨 위 제목 표시줄이 만화·영상 탭의 배경색을 따라가도록 수정했습니다."},{build:3701,detail:"2027년 테마 헤더에 색동저고리를 입은 아기 양과 복건을 쓴 고양이, 한 쌍의 복주머니를 담았습니다."},{build:3700,detail:"히토미 작가·그룹 모아보기 상단에서 언어를 바꿀 수 있습니다. 처음 검색한 목록과 언어, 스크롤 위치는 그대로 유지됩니다."},{build:3699,detail:"만화 레일의 작가 검색 아이콘과 제목을 라이브러리와 같은 왼쪽 기준선에 맞췄습니다."},{build:3698,detail:"작가 검색 접기 버튼을 폭 조절과 OR/AND 버튼 오른쪽 끝으로 옮겼습니다."},{build:3697,detail:"UI 2.0 만화 레일에서 폭 조절과 OR/AND 버튼을 작가 검색 오른쪽으로 옮겨 한 줄로 합쳤습니다."},{build:3696,detail:"2027 테마의 새해 기본 배경을 연분홍 계열로 통일하고 목록 상단 아이콘을 로즈 브라운으로 바꿨습니다."},{build:3695,detail:"2027 테마에 매화 연분홍 레일과 웜 화이트 작품 영역, 버건디 선택 버튼을 적용했습니다. 만화와 영상의 배경색을 따로 저장하고 새해 기본으로 복원할 수 있습니다."},{build:3694,detail:"책장 상단 메뉴의 색과 무늬를 좌우 레일에 맞추고 아래쪽에 얕은 그림자를 넣었습니다."},{build:3693,detail:"책장에서 포스터 폴더명을 표시하거나 숨길 때 표지 행과 선반 간격을 함께 다시 계산하고 보고 있던 줄을 유지합니다."},{build:3692,detail:"책장에 따뜻한 선반 조명과 월넛 색상 버튼을 적용하고 오른쪽 설정을 항목별로 묶었습니다. 표지 하단에 제목과 즐겨찾기를 표시하고 읽음 표시와 매칭 버튼을 숨겼습니다."},{build:3691,detail:"다크·라이트 책장 중앙의 무늬를 양쪽 레일과 바깥 테두리, 상단 메뉴에 이어서 표시합니다."},{build:3690,detail:"다크·라이트 책장 상단의 겹친 선을 제거하고 메뉴, 양쪽 사이드와 제목 색상을 무늬에 맞췄습니다."},{build:3689,detail:"만화 사이드 설정에 책장모드 무늬 선택 추가 · 나무, 다크, 라이트 선택 및 자동 저장"},{build:3688,detail:"공용 설정의 테마에 2027년을 추가했습니다. UI 2.0에서 아기 양과 매화가 있는 새해 헤더를 볼 수 있습니다."},{build:3687,detail:"만화 가이드 · 점톤, 노이즈, 눈 효과, 넘김 소리는 클릭으로 켜고 끕니다. 0.6초 누르거나 우클릭하면 세부 설정이 열립니다."},{build:3686,detail:"만화 가이드 · 화면 보정과 작품별 저장값을 함께 지우는 버튼 이름을 ‘효과초기화’로 변경했습니다."},{build:3685,detail:"만화 가이드 · 펼침 바로 오른쪽에 가로 분할, 넘김 효과, 자동 넘김을 배치했습니다. 시간과 속도는 툴팁과 설정 메뉴에서 확인할 수 있습니다."},{build:3684,detail:"만화 가이드 · 가로 분할, 넘김 효과, 자동 넘김을 아이콘 3개로 정리했습니다. 클릭으로 켜고 끄며, 0.6초 누르거나 우클릭하면 분할 방향을 바꾸거나 설정을 열 수 있습니다."},{build:3683,detail:"새해 폭죽쇼 · 불씨에 빛 번짐과 연기를 더하고, 꼬리가 가늘어지며 흩어지도록 바꿨습니다."},{build:3682,detail:"새해 폭죽쇼 · 여섯 가지 테마 모두 한강 야경을 사용합니다. 새 강변에 맞춰 폭죽과 분수의 발사 위치, 물에 비치는 불빛을 조정했습니다."},{build:3681,detail:"새해 폭죽쇼 · 한강의 황금 새해 테마에 가로형 고화질 야경을 적용하고 강물 반사 위치를 맞췄습니다."},{build:3680,detail:"새해 폭죽쇼 · 여섯 번째 테마 ‘한강의 황금 새해’ 추가. 금빛과 보랏빛 불꽃 뒤로 2027과 Happy New Year가 강물에 비칩니다."},{build:3679,detail:"새해 폭죽쇼 · 첫 대폭발의 바깥 불꽃이 화면 모서리를 넘어 퍼지도록 확대했습니다."},{build:3678,detail:"새해 폭죽쇼 · 발사음과 불꽃 모양별 효과음 5종을 내장하고 연발 음량을 조절했습니다."},{build:3677,detail:"새해 폭죽쇼 · 대폭발, 삼단 분수, 황금 폭포, 피날레 추가. 계속 보기로 5개 테마 순환, 테마마다 붉은 양 등장 확률 30%"},{build:3676,detail:"새해 폭죽쇼 · 폭죽이 터질 때마다 세 가지 효과음 중 하나를 무작위로 재생"},{build:3675,detail:"2027 새해 폭죽쇼 · 16초 공연마다 30% 확률로 금빛 뿔의 붉은 양 폭죽 등장"},{build:3674,detail:"2027 새해 폭죽쇼 · 계속 보기, 폭죽 효과음과 음량 조절 추가"},{build:3673,detail:"2027 새해 폭죽쇼 · 공용 설정에서 재생, 한국 시간 새해 카운트다운과 1월 1일 한 번 자동 재생"},{build:3672,detail:"만화 화면 보정 가이드 · 색감 옆에 흑백 전환 아이콘 추가, 작품별 효과고정 및 효과해제 지원"},{build:3671,detail:"만화 포스터 목록 · 스크롤 시 카드 재사용과 행 교체 최적화"},{build:3670,detail:"캐릭터 추출 · 브러시와 올가미로 선택한 영역의 경계만 AI로 보정"},{build:3669,detail:"캐릭터 추출 · 로컬 모듈이 없으면 GitHub에서 자동으로 받아 검증 후 브라우저에 저장"},{build:3668,detail:"캐릭터 추출 편집기 외부화 · 원본 영역 자동 분석, AI 클릭 추가·제거, 브러시 보정 및 투명 PNG"},{build:3667,detail:"크리스마스 테마 · 만화뷰 가이드에서 크리스마스 배경·반투명·흰색·검정 전환"},{build:3666,detail:"만화뷰 가이드 · 점톤과 노이즈 농도를 설정창 하단 슬라이더에서 1% 단위로 조절"},{build:3665,detail:"만화뷰 가이드 1.0 · 하단 삭제·표지·즐겨찾기·편집 버튼을 상단 크기에 맞춤"},{build:3664,detail:"만화 넘김소리 설정 · 소리 목록 아래에 볼륨 슬라이더와 현재 퍼센트 표시"},{build:3663,detail:"만화 설정 · UI 스타일 아래에서 만화뷰 가이드 1.0과 2.0을 전체 UI와 별도로 선택하고 저장"},{build:3662,detail:"UI 2.0 · 만화 가이드를 약 1.3배로 조정하고 하단 삭제·표지·즐겨찾기·편집 버튼의 크기와 테마를 가이드에 맞춤"},{build:3661,detail:"만화 펼침 · 클릭과 드래그를 항상 함께 사용하고 UI 2.0의 만화 가이드 버튼과 글자 확대"},{build:3660,detail:"만화 가이드 · 가로와 펼침에서 넘김 효과 시간을 항상 초 단위로 표시하고 편집뷰·즐겨찾기뷰·캐릭터의 개별 테두리 제거"},{build:3659,detail:"만화 세로뷰 · 자동스크롤 버튼을 종이와 손가락 아이콘으로 변경"},{build:3658,detail:"만화 화면 보정 · 한장 그림자 버튼을 사진과 그림자 아이콘으로 변경"},{build:3657,detail:"만화 화면 보정 · 선명도와 한장 그림자 바로 켜기·끄기, 선택 메뉴와 점톤·노이즈·넘김소리 세부 설정 통합"},{build:3656,detail:"만화 화면 보정 가이드 · 아이콘과 설정값의 가로 정렬, 드롭다운 화살표 및 선택 영역 복구"},{build:3655,detail:"만화 화면 보정 가이드 · 디밍, 대비, 배경화면, 밝기, 색감, 연필, 선명도, 넘김소리, 눈 효과, 점톤, 노이즈를 아이콘과 현재 설정값으로 표시"},{build:3654,detail:"만화 상단 가이드 · 편집뷰는 그리드와 연필, 즐겨찾기뷰는 펼친 책과 하트 아이콘으로 표시"},{build:3653,detail:"만화 목록 · 창 복귀와 스크롤 후 마우스를 움직일 때 정보창 표시, 예비 행 한 줄씩 보충, 창 전환과 첫 입력 진단 추가"},{build:3652,detail:"만화 목록 · 준비된 표지 행 유지, 스크롤 여유 구간에 예비 행 보충, 뷰어 복귀 시 정보창 자동 표시 억제"},{build:3651,detail:"만화 목록 · 스크롤 중 표지 정보 표시 보류, 뷰어 복귀 시 기존 카드와 목록 위치 유지"},{build:3650,detail:"만화 컷씬 옵션을 가이드로 이동하고 화이트 테마 적용"},{build:3649,detail:"만화 가이드 · 이미지 삭제 버튼과 페이지 번호 표시 메뉴 제거, 페이지 번호 항상 표시"},{build:3648,detail:"만화 뷰어 · 가이드 제목 유지, 우측 상단에 작품명 없이 페이지 표시"},{build:3647,detail:"만화 가이드 · 자동번역저장과 도장 버튼 제거, 자동스크롤·자동컷씬·자동넘김 아이콘 통일"},{build:3646,detail:"만화 가로·펼침 · 접힌 모서리 아이콘 두 개로 넘김 방향 선택 및 효과 해제"},{build:3645,detail:"만화 가이드 · 페이지 표시 옆에 고정 체크상자, 해상도 오른쪽에 닫기 버튼 배치"},{build:3644,detail:"만화 뷰어 · 상단 현재 페이지 숫자를 눌러 입력하면 마지막 입력 1초 후 이동"},{build:3643,detail:"만화 상단 가이드 · 페이지 화살표 제거, 이전·다음 파일과 폴더 이동 아이콘 적용"},{build:3642,detail:"가로와 펼침의 페이지 넘김 효과를 공통 아이콘으로 켜고 끄기 · 모드별 설정 유지"},{build:3641,detail:"가로 나눔 · 먼저 볼 절반을 선택하고 다시 누르면 해제"},{build:3640,detail:"만화 뷰어 상단 가이드 · 가로, 세로, 컷씬, 펼침을 아이콘으로 표시"},{build:3639,detail:"만화 포스터 스크롤 · 표지 행과 페이지 수를 화면 갱신에 맞춰 반영하고 제목 너비를 재사용"},{build:3638,detail:"포스터 파일 읽기와 이미지 디코딩을 별도 작업으로 분리 · 스크롤 중 배치 재계산 감소"},{build:3637,detail:"포스터 3종 · 진행 방향 96장과 반대 방향 24장 선행 준비 및 가까운 카드 순차 생성"},{build:3636,detail:"내보유 만화 표지 자동 최적화 · 세로형 250px, 가로형 520px, WebP 60%"},{build:3635,detail:"포스터 목록 이탈 시 대기 작업 정리 · 저장 장수 묶음 조회"},{build:3634,detail:"포스터 화면 우선 로딩 · 장수 조회 분리 및 표지 대기 진단"},{build:3633,detail:"포스터 3종 스크롤 최적화 · 제목과 태그 배치 시 화면 재계산 감소"},{build:3632,detail:"포스터 제목 끝 즐겨찾기 버튼 및 포스터+제목 상시 표시 모드 추가"},{build:3631,detail:"태그 목록 내보유·외부만화 전환 및 체크 색상 안내"},{build:3630,detail:"히토미 온라인 검색 태그의 성별을 태그명 뒤에 ♀·♂로 표시"},{build:3629,detail:"내용 미리보기에서 일반 페이지 전체 표시 및 긴 웹툰 상단 맞춤"},{build:3628,detail:"내용 미리보기 세로 320px 및 포스터 비율 적용"},{build:3627,detail:"내용 미리보기를 작품목록 전체 폭에 맞추고 페이지 너비 320px, 높이 최대 480px로 조정"},{build:3626,detail:"검색 결과에서 ZIP·CBZ 파일명에 대표번호 추가"},{build:3625,detail:"새로고침 시 작품 정보·내용 미리보기 옵션 상태 동기화"},{build:3624,detail:"내용 미리보기 이미지 cover 적용"},{build:3623,detail:"태그에 맞춘 정보창과 포스터 크기 내용 미리보기, 이전·다음 페이지 이동"},{build:3622,detail:"만화 UI 2.0 내용 미리보기와 페이지 바로 열기"},{build:3621,detail:"웹툰 시작 이미지 배치 직후 첫 컷 검사 및 분석·합성 시간 진단"},{build:3620,detail:"웹툰 컷씬 시작 페이지 우선 처리 및 첫 컷 표시 후 부가 UI 구성"},{build:3619,detail:"목록 크기·위치 캐시, 마우스 누름 시 시작 이미지 준비, ZIP 검증 병렬화 및 초기 긴 프레임 진단"},{build:3618,detail:"첫 장 우선 표시, 눈 효과 계산 보류, 가로뷰 부가 패널 지연 구성과 비동기 표시 진단"},{build:3617,detail:"ZIP 핸들과 검증한 페이지 목록 재사용, 시작 이미지 선행 디코딩, 첫 표시 시점별 진단 20건"},{build:3616,detail:"만화 시작 이미지 우선 읽기, ZIP 방향 기억, 포스터 미리 읽기와 이어보기 병렬 조회"},{build:3615,detail:"만화 뷰어 실행 진단에서 부가 UI 5개를 선택해 첫 화면 표시 시간을 비교할 수 있습니다."},{build:3614,detail:"만화 뷰어 실행 진단에 긴 작업별 함수, 호출 위치와 강제 레이아웃 시간을 추가했습니다."},{build:3613,detail:"만화 뷰어 실행 진단에 파일 경로·DB·페이지 읽기·메인 스레드 세부 측정을 추가했습니다."},{build:3612,detail:"만화 뷰어 실행 진단에서 작품을 클릭한 뒤 첫 화면이 보일 때까지 구간별 소요 시간을 확인할 수 있습니다."},{build:3611,detail:"작품 정보 미리보기의 대기 시간을 없애고 0.3초 페이드인과 페이드아웃을 적용했습니다."},{build:3610,detail:"포스터+정보는 마우스를 올린 작품만 즉시 생성하고 0.3초 페이드 효과와 태그 배치 캐시를 유지합니다."},{build:3609,detail:"포스터 모드에서 제목과 페이지 수, 평점, 즐겨찾기, 메뉴가 0.3초 동안 부드럽게 나타나고 사라집니다."},{build:3608,detail:"포스터+정보에서 작가·그룹·태그·보기·메뉴 위로 마우스를 옮겨도 표지 확대가 유지됩니다."},{build:3607,detail:"포스터+정보에서 작가·그룹·태그와 버튼에 마우스를 올려도 테두리와 글자색, 배경색이 바뀌지 않습니다."},{build:3606,detail:"포스터+정보에서 화면 주변의 정보를 미리 준비하고, 마우스를 올리거나 벗어나면 0.3초 동안 부드럽게 전환합니다."},{build:3605,detail:"포스터에서 작가·그룹·태그 모아보기를 닫은 뒤 평점과 즐겨찾기가 남는 현상을 수정했습니다."},{build:3604,detail:"좌우 패널 슬라이드 바에 테두리만 남기고 배경을 투명하게 변경했습니다."},{build:3603,detail:"좌우 패널을 모두 숨긴 경우에만 상단 패널 숨기기 아이콘이 활성화됩니다."},{build:3602,detail:"포스터+정보 모드에서 마우스를 올리면 제목과 태그가 즉시 표시됩니다."},{build:3601,detail:"리스트 모드를 작품 정보 미리보기 바로 위로 옮기고 세 버튼을 한 줄에 하나씩 배치했습니다."},{build:3600,detail:"포스터+정보 모드에서 표지 위 태그를 누르면 같은 태그의 보유 작품을 모아봅니다. +숫자를 누르면 전체 태그가 열립니다."},{build:3599,detail:"포스터 모드에서 마우스를 올릴 때만 일반 리스트와 같은 스타일로 페이지 수를 표시합니다."},{build:3598,detail:"포스터 모드에 페이지 수를 표시하고 작품 정보 미리보기에 전체 폴더 경로나 폴더명을 표시합니다."},{build:3597,detail:"만화 UI 2.0 설정의 리스트 모드에서 일반 리스트와 포스터 모드를 선택할 수 있습니다."},{build:3596,detail:"작품 정보창이 0.2초 후 열립니다. 배경에 투명도를 주고 태그는 ♀·♂로, 버튼은 보기·메뉴로 표시합니다."},{build:3595,detail:"만화 UI 2.0 일반 목록에서 포스터 위에 마우스를 올리면 작품 정보가 표시됩니다. 태그를 누르면 같은 태그의 보유 작품을 모아 봅니다."},{build:3594,detail:"만화 포스터 평점은 기본적으로 클릭으로 열립니다. 평점 열리는 방식에서 마우스 올리기도 켤 수 있습니다."},{build:3593,detail:"만화 관리 메뉴에서 작가·그룹 검색 이름을 누르면 목록에, 옆의 창을 누르면 모아보기 창에 결과를 표시합니다."},{build:3592,detail:"만화 UI 2.0 포스터 아래 작가나 그룹을 누르면 내 보유 작품 모아보기가 바로 열립니다."},{build:3591,detail:"만화 UI 2.0 일반 목록에서 작가와 그룹에 마우스를 올려도 확대되지 않습니다."},{build:3590,detail:'만화 UI 2.0 일반 목록에서 작가와 그룹을 나란히 표시하고 폴더명을 아래 한 줄에 표시합니다.'},{build:3589,detail:'내 보유 작품 모아보기에서도 만화 목록의 표지 비율과 채우기 방식을 사용합니다.'},{build:3588,detail:'만화 목록에서 작가·그룹 내 보유 검색을 선택하면 기존 목록을 유지한 채 작품 모아보기 창이 열립니다.'},{build:3587,detail:'만화 목록에서 작가·그룹 히토미 검색을 누르면 현재 목록을 유지한 채 작품 모아보기 창이 열립니다.'},{build:3586,detail:'만화 가이드에서 눈 효과를 OFF, 배경, 전체 중 하나로 선택할 수 있습니다.'},{build:3585,detail:'다중 선택 아이콘을 중앙에 맞추고 새로 등록한 만화 폴더의 표지를 자동으로 저장합니다.'},{build:3584,detail:'이미지 폴더와 ZIP·CBZ의 변환 설정을 통합했습니다. 원본 그대로 묶거나 이미지 형식, 품질, 크기와 원본 처리 방법을 선택하세요.'},{build:3583,detail:'작품 팝업에서 이미지 변환을 바로 열 수 있습니다. 이미지 폴더는 원본 화질과 회차를 유지해 ZIP 또는 CBZ로 묶을 수 있습니다.'},{build:3582,detail:'이미지 변환 후 원본 유지 또는 삭제를 선택할 수 있습니다. 선택은 다음 변환에도 적용되며, 삭제 전 새 파일을 검증합니다.'},{build:3581,detail:'선택한 만화를 병합하거나 즐겨찾기에 추가·해제하고 한 폴더로 이동하거나 삭제할 수 있습니다. 이미지 변환 용량은 첫 장을 제외하고 최대 두 장으로 예상합니다.'},{build:3580,detail:'이미지 변환 시 저장 폴더를 선택하고 예상 용량을 확인할 수 있습니다. 기본값은 같은 폴더, WebP 품질 60%입니다.'},{build:3579,detail:'만화 다중 선택과 범위 선택, 로컬 ZIP·CBZ 이미지 일괄 변환을 추가했습니다.'},{build:3578,detail:'만화 이미지 삭제 편집 중에는 가이드를 숨기고 편집 종료 후 기존 설정으로 복원합니다.'},{build:3577,detail:'좌우 패널 전환 시 마지막으로 선택한 포스터 크기에 맞춰 한 줄 개수를 조정하고 저장합니다.'},{build:3576,detail:'새로고침 후에도 왼쪽 레일과 오른쪽 사이드의 표시 상태를 유지합니다.'},{build:3575,detail:'세로 화면이나 좌우 패널을 숨긴 가로 화면에서 양쪽 터치 바로 레일과 사이드를 열 수 있습니다.'},{build:3574,detail:'가로 화면에서 좌우 패널을 숨긴 후 마우스를 화면 끝으로 옮기면 해당 패널이 잠시 열립니다.'},{build:3573,detail:'크리스마스 헤더를 작게 또는 크게 선택할 수 있습니다. 작게를 선택하면 높이 76px 전용 그림이 표시됩니다.'},{build:3572,detail:'크리스마스 테마에서 기존 헤더 이미지를 높이 76px로 고정하거나 원본 비율로 표시할 수 있습니다.'},{build:3571,detail:'최신 공지와 이전 업데이트를 온라인에서 갱신하고 저장한 공지는 오프라인에서도 열 수 있습니다.'},{build:3570,detail:'빌드 3569 통합 백업과 히토미 개선 공지를 추가했습니다.'},{build:3569,detail:'원본 영상이 없어도 월드컵 4강 순위와 장면 시간을 복원하고, 영상 등록 후 태그매치 후보와 전적을 다시 연결합니다.'},{build:3568,detail:'만화 폴더 재등록 후 최근·즐겨찾기 복원 오류를 고치고 외부 만화 최근·즐겨찾기와 저장파일 기록을 통합 백업에 추가했습니다.'},{build:3567,detail:'톱니바퀴의 통합 백업으로 개인 기록, 설정, 만화·영상 목록과 작품별 이미지 설정을 한 파일에 저장합니다. 이전 백업 파일도 같은 메뉴에서 복원할 수 있습니다.'},{build:3566,detail:'히토미 작가·그룹 모아보기에서 출처와 제목이 카드 가운데 좁게 잘리던 문제를 수정했습니다.'},{build:3565,detail:'히토미 포스터의 책 아이콘이나 작품 정보의 작가·그룹명을 누르면 지금 선택한 언어로 작품을 모아 봅니다. 뒤로·앞으로 이동할 수 있고 닫으면 기존 목록으로 돌아갑니다.'},{build:3564,detail:'히토미 일반 저장은 실패한 장을 자동으로 재수신합니다. 같은 작품을 다시 저장하면 임시 보관한 장을 이어 쓰고 모두 모인 뒤 파일을 만듭니다.'},{build:3563,detail:'다른 브라우저로 월드컵 전적과 회차별 TOP 4를 옮기고 화면·만화·영상 설정을 선택해 복원할 수 있습니다.'},{build:3562,detail:'파일 백업에 배우 평점·프로필·참고별칭·즐겨찾기·제외 단어와 개인 태그 컬렉션을 추가했습니다.'},{build:3561,detail:'파일 백업에 로컬 만화 마지막 페이지, 영상 이어보기와 재생 횟수, 최근 목록을 추가했습니다.'},{build:3560,detail:'브라우저 간 만화·영상 개인 기록 파일 이전, 복원 미리보기와 중복 보호, 수동 재복원 및 L 관리창 오류 안내 개선'},{build:3559,detail:'3557 업데이트 공지에 컷씬 2.0 최적화 배너를 추가하고 눈 효과 개선 안내를 다듬었습니다.'},{build:3558,detail:'과거 업데이트 공지와 빌드별 수정내역을 외부 파일로 분리하고, 한 번 불러온 기록은 기기에 저장해 다시 볼 수 있도록 개선'}];
+    return [{build:3734,detail:"창 안에서 드래그를 시작해 바깥에서 놓았을 때 배경 클릭으로 처리되어 창이 닫히는 문제를 수정했습니다."},{build:3733,detail:"병합 분리 시 서브폴더명에서 정렬 순번을 뺀 이름을 사용합니다. 앞에 작가·그룹명이 없으면 외전과 특별편에도 합본의 작가·그룹명을 붙입니다."},{build:3732,detail:"병합 분리 시 話1~3처럼 회차 단위가 앞에 오거나 번역 태그가 붙은 합본에서도 같은 시리즈의 개별 ZIP 파일명에 작가·그룹명을 복원합니다."},{build:3731,detail:"보유 작품 병합 순서 확인창에서 회차별 서브폴더 제목과 예상 통합 제목을 바로 수정할 수 있습니다. 실제 저장할 ZIP·CBZ 파일명을 미리 확인할 수 있습니다."},{build:3730,detail:"만화 포스터 3종에서 표지에 마우스를 0.5초 올리면 전체 제목이 표시됩니다. 긴 제목은 가운데를 줄여 마지막 회차나 권수를 확인할 수 있습니다."},{build:3729,detail:"보유 작품 병합 순서 확인창에서 압축파일 안의 서브폴더 제목을 회차별로 편집할 수 있습니다. 수정한 제목은 순서를 바꿔도 해당 회차를 따라가며 대표 파일명은 유지됩니다."},{build:3728,detail:"책장모드 나무 무늬에서 오른쪽 옵션 제목과 선택되지 않은 버튼의 글자색과 그림자를 왼쪽 레일의 글자 대비 설정에 맞췄습니다."},{build:3727,detail:"폭죽쇼 첫 인사를 ‘지난 한 해 정말 수고많으셨습니다.’로 수정했습니다."},{build:3726,detail:"만화 책장모드의 나무·다크·라이트 무늬에서 사이드 메뉴의 옵션 묶음 배경을 투명하게 바꾸고 테두리만 남겼습니다. 버튼 색은 그대로 유지합니다."},{build:3725,detail:"히토미 개별검색에서 [이름] 형식은 작가와 그룹을 각각 검색합니다. 같은 작품번호는 후보에 한 번만 표시합니다."},{build:3724,detail:"히토미 개별정보 검색에서 한 작품만 열어도 현재 작품 삭제를 사용할 수 있습니다. 삭제하면 검색창이 닫히고 작품목록이 갱신됩니다."},{build:3723,detail:"히토미 개별검색에서 작가·그룹도 반영을 누르면 선택한 후보에 없는 작가나 그룹은 미정으로 표시합니다."},{build:3722,detail:"히토미 연속 개별검색에서 패스 옆의 현재 작품 삭제를 누르면 목록에서만 삭제하거나 원본 ZIP·CBZ까지 삭제할 수 있습니다. 삭제를 마치면 다음 작품으로 넘어갑니다."},{build:3721,detail:"만화 다중 선택에서 히토미 개별정보 검색을 열면 파일명 변경 또는 패스로 다음 작품을 이어서 검토할 수 있습니다. 검색 후보는 한국어와 일본어만 표시합니다."},{build:3720,detail:"내 만화의 작가·그룹 이름은 띄어쓰기와 대소문자가 달라도 함께 검색됩니다. 왼쪽 목록에서는 한 줄로 모아 보유 작품 수를 합산합니다."},{build:3719,detail:"두 작품 뷰어의 페이지 편집에서 상대편 이미지를 현재 장 앞뒤에 삽입하거나 현재 장을 삭제할 수 있습니다. 비교창에서 작품별 실행 취소와 다시 실행을 지원합니다."},{build:3718,detail:"두 작품 뷰어에서 편집한 장을 기존 ZIP·CBZ 또는 이미지 폴더의 원본 파일에 저장할 수 있습니다. 저장할 작품과 페이지를 확인한 뒤 진행하세요."},{build:3717,detail:"두 작품 뷰어에서 같은 위치를 도장으로 복사하거나 현재 장 전체를 교체할 수 있습니다. 큰 이미지 해상도에 맞춰 작업하고 PNG 한 장 또는 작품의 전체 이미지가 담긴 새 압축파일을 저장합니다."},{build:3716,detail:"작품목록에서 두 작품을 선택하면 하단의 두 작품 뷰어로 나란히 볼 수 있습니다. 첫 번째 선택은 왼쪽, 두 번째 선택은 오른쪽에 열리고 닫은 뒤에도 선택이 유지됩니다."},{build:3715,detail:"히토미 개별정보 검색의 후보 목록 높이를 80px 늘려 기본 크기에서 세 줄까지 한눈에 볼 수 있습니다."},{build:3714,detail:"히토미 개별정보 검색에서 각 후보를 온라인 뷰어로 열거나 다운로드할 수 있습니다. 후보별 뷰어와 저장 버튼은 파일명 변경 대상과 편집 내용을 그대로 유지합니다."},{build:3713,detail:"히토미 개별정보 검색에서 현재 ZIP·CBZ와 오른쪽 후보를 두 작품 비교로 나란히 볼 수 있습니다. 각 작품의 페이지를 따로 맞춘 뒤 양쪽을 함께 넘길 수 있습니다."},{build:3712,detail:"히토미 개별정보 검색에서 언어별 제목을 따로 비교하고 1과 01을 같은 권수로 인식합니다. 후보를 선택한 뒤 한글 제목을 파일명에 반영하거나 원래 제목으로 되돌릴 수 있습니다."},{build:3711,detail:"히토미 개별정보 검색의 파일명 변경에 기존 실제 ZIP·CBZ 파일 변경 확인창을 연결했습니다. 폴더 쓰기 권한이 있으면 추가 요청 없이 진행하고, 권한이 필요할 때만 진행 버튼에서 브라우저에 요청합니다."},{build:3710,detail:"화이트·크리스마스·2027 테마에서 히토미 검색 제목, 출처와 언어, 검색 상태, 결과 없음 및 오류 안내의 글자 대비를 높였습니다. 긴 상태 문구는 화면 폭에 맞춰 줄바꿈합니다."},{build:3709,detail:"히토미 개별정보 검색에서 변경 확정을 누르면 바로 폴더 쓰기 권한을 요청하도록 수정했습니다. 검색 후보의 표지와 글자가 다음 줄에 겹치지 않도록 목록 높이도 조정했습니다."},{build:3708,detail:"히토미 일반 저장에서 실패한 페이지만 최대 5회 재수신합니다. 만화 ZIP·CBZ 포스터 메뉴에 히토미 개별정보 검색을 추가했습니다. 현재 작품과 검색 후보의 표지·제목·작가·그룹을 비교한 후, 선택한 번호를 넣어 실제 파일명을 변경할 수 있습니다."},{build:3707,detail:"새해 폭죽 3번 기억의 별빛을 14초, 6번 새해의 축복을 15초로 조정했습니다. 히토미 온라인에서 저장을 마친 작품은 폴더 전체 검색 없이 보유중으로 표시합니다. 등록된 만화 폴더 안에 저장하면 해당 작품도 목록에 바로 추가됩니다."},{build:3706,detail:"한국 시간 2027년 2월 1일 0시부터 새해 폭죽쇼가 자동 재생되지 않습니다. 공용 설정의 폭죽쇼 보기로는 계속 재생할 수 있습니다."},{build:3705,detail:"업데이트 후 웹뷰어를 처음 열면 새해 불꽃쇼가 한 번 나옵니다. 한국 시간 12월 31일 23시 59분부터 1월 1일 0시 1분 직전까지 웹뷰어를 열어 두면 한 번 더 재생됩니다. 두 시점이 겹치면 한 번만 나옵니다."},{build:3704,detail:"2번 불꽃쇼를 9초로 단축했습니다. 4번은 하트가 4초 먼저 피어나고 모양이 완성된 뒤 소원 문구가 나옵니다. 무작위로 등장하던 양 불꽃을 제거했습니다."},{build:3703,detail:"새해 불꽃쇼가 일곱 장면으로 이어집니다. 4번은 보랏빛에서 분홍빛으로 피어나는 하트, 5번은 황금빛 폭포 뒤에 온 하늘이 붉게 물드는 불꽃입니다."},{build:3702,detail:"2027년 테마에서 창 맨 위 제목 표시줄이 만화·영상 탭의 배경색을 따라가도록 수정했습니다."},{build:3701,detail:"2027년 테마 헤더에 색동저고리를 입은 아기 양과 복건을 쓴 고양이, 한 쌍의 복주머니를 담았습니다."},{build:3700,detail:"히토미 작가·그룹 모아보기 상단에서 언어를 바꿀 수 있습니다. 처음 검색한 목록과 언어, 스크롤 위치는 그대로 유지됩니다."},{build:3699,detail:"만화 레일의 작가 검색 아이콘과 제목을 라이브러리와 같은 왼쪽 기준선에 맞췄습니다."},{build:3698,detail:"작가 검색 접기 버튼을 폭 조절과 OR/AND 버튼 오른쪽 끝으로 옮겼습니다."},{build:3697,detail:"UI 2.0 만화 레일에서 폭 조절과 OR/AND 버튼을 작가 검색 오른쪽으로 옮겨 한 줄로 합쳤습니다."},{build:3696,detail:"2027 테마의 새해 기본 배경을 연분홍 계열로 통일하고 목록 상단 아이콘을 로즈 브라운으로 바꿨습니다."},{build:3695,detail:"2027 테마에 매화 연분홍 레일과 웜 화이트 작품 영역, 버건디 선택 버튼을 적용했습니다. 만화와 영상의 배경색을 따로 저장하고 새해 기본으로 복원할 수 있습니다."},{build:3694,detail:"책장 상단 메뉴의 색과 무늬를 좌우 레일에 맞추고 아래쪽에 얕은 그림자를 넣었습니다."},{build:3693,detail:"책장에서 포스터 폴더명을 표시하거나 숨길 때 표지 행과 선반 간격을 함께 다시 계산하고 보고 있던 줄을 유지합니다."},{build:3692,detail:"책장에 따뜻한 선반 조명과 월넛 색상 버튼을 적용하고 오른쪽 설정을 항목별로 묶었습니다. 표지 하단에 제목과 즐겨찾기를 표시하고 읽음 표시와 매칭 버튼을 숨겼습니다."},{build:3691,detail:"다크·라이트 책장 중앙의 무늬를 양쪽 레일과 바깥 테두리, 상단 메뉴에 이어서 표시합니다."},{build:3690,detail:"다크·라이트 책장 상단의 겹친 선을 제거하고 메뉴, 양쪽 사이드와 제목 색상을 무늬에 맞췄습니다."},{build:3689,detail:"만화 사이드 설정에 책장모드 무늬 선택 추가 · 나무, 다크, 라이트 선택 및 자동 저장"},{build:3688,detail:"공용 설정의 테마에 2027년을 추가했습니다. UI 2.0에서 아기 양과 매화가 있는 새해 헤더를 볼 수 있습니다."},{build:3687,detail:"만화 가이드 · 점톤, 노이즈, 눈 효과, 넘김 소리는 클릭으로 켜고 끕니다. 0.6초 누르거나 우클릭하면 세부 설정이 열립니다."},{build:3686,detail:"만화 가이드 · 화면 보정과 작품별 저장값을 함께 지우는 버튼 이름을 ‘효과초기화’로 변경했습니다."},{build:3685,detail:"만화 가이드 · 펼침 바로 오른쪽에 가로 분할, 넘김 효과, 자동 넘김을 배치했습니다. 시간과 속도는 툴팁과 설정 메뉴에서 확인할 수 있습니다."},{build:3684,detail:"만화 가이드 · 가로 분할, 넘김 효과, 자동 넘김을 아이콘 3개로 정리했습니다. 클릭으로 켜고 끄며, 0.6초 누르거나 우클릭하면 분할 방향을 바꾸거나 설정을 열 수 있습니다."},{build:3683,detail:"새해 폭죽쇼 · 불씨에 빛 번짐과 연기를 더하고, 꼬리가 가늘어지며 흩어지도록 바꿨습니다."},{build:3682,detail:"새해 폭죽쇼 · 여섯 가지 테마 모두 한강 야경을 사용합니다. 새 강변에 맞춰 폭죽과 분수의 발사 위치, 물에 비치는 불빛을 조정했습니다."},{build:3681,detail:"새해 폭죽쇼 · 한강의 황금 새해 테마에 가로형 고화질 야경을 적용하고 강물 반사 위치를 맞췄습니다."},{build:3680,detail:"새해 폭죽쇼 · 여섯 번째 테마 ‘한강의 황금 새해’ 추가. 금빛과 보랏빛 불꽃 뒤로 2027과 Happy New Year가 강물에 비칩니다."},{build:3679,detail:"새해 폭죽쇼 · 첫 대폭발의 바깥 불꽃이 화면 모서리를 넘어 퍼지도록 확대했습니다."},{build:3678,detail:"새해 폭죽쇼 · 발사음과 불꽃 모양별 효과음 5종을 내장하고 연발 음량을 조절했습니다."},{build:3677,detail:"새해 폭죽쇼 · 대폭발, 삼단 분수, 황금 폭포, 피날레 추가. 계속 보기로 5개 테마 순환, 테마마다 붉은 양 등장 확률 30%"},{build:3676,detail:"새해 폭죽쇼 · 폭죽이 터질 때마다 세 가지 효과음 중 하나를 무작위로 재생"},{build:3675,detail:"2027 새해 폭죽쇼 · 16초 공연마다 30% 확률로 금빛 뿔의 붉은 양 폭죽 등장"},{build:3674,detail:"2027 새해 폭죽쇼 · 계속 보기, 폭죽 효과음과 음량 조절 추가"},{build:3673,detail:"2027 새해 폭죽쇼 · 공용 설정에서 재생, 한국 시간 새해 카운트다운과 1월 1일 한 번 자동 재생"},{build:3672,detail:"만화 화면 보정 가이드 · 색감 옆에 흑백 전환 아이콘 추가, 작품별 효과고정 및 효과해제 지원"},{build:3671,detail:"만화 포스터 목록 · 스크롤 시 카드 재사용과 행 교체 최적화"},{build:3670,detail:"캐릭터 추출 · 브러시와 올가미로 선택한 영역의 경계만 AI로 보정"},{build:3669,detail:"캐릭터 추출 · 로컬 모듈이 없으면 GitHub에서 자동으로 받아 검증 후 브라우저에 저장"},{build:3668,detail:"캐릭터 추출 편집기 외부화 · 원본 영역 자동 분석, AI 클릭 추가·제거, 브러시 보정 및 투명 PNG"},{build:3667,detail:"크리스마스 테마 · 만화뷰 가이드에서 크리스마스 배경·반투명·흰색·검정 전환"},{build:3666,detail:"만화뷰 가이드 · 점톤과 노이즈 농도를 설정창 하단 슬라이더에서 1% 단위로 조절"},{build:3665,detail:"만화뷰 가이드 1.0 · 하단 삭제·표지·즐겨찾기·편집 버튼을 상단 크기에 맞춤"},{build:3664,detail:"만화 넘김소리 설정 · 소리 목록 아래에 볼륨 슬라이더와 현재 퍼센트 표시"},{build:3663,detail:"만화 설정 · UI 스타일 아래에서 만화뷰 가이드 1.0과 2.0을 전체 UI와 별도로 선택하고 저장"},{build:3662,detail:"UI 2.0 · 만화 가이드를 약 1.3배로 조정하고 하단 삭제·표지·즐겨찾기·편집 버튼의 크기와 테마를 가이드에 맞춤"},{build:3661,detail:"만화 펼침 · 클릭과 드래그를 항상 함께 사용하고 UI 2.0의 만화 가이드 버튼과 글자 확대"},{build:3660,detail:"만화 가이드 · 가로와 펼침에서 넘김 효과 시간을 항상 초 단위로 표시하고 편집뷰·즐겨찾기뷰·캐릭터의 개별 테두리 제거"},{build:3659,detail:"만화 세로뷰 · 자동스크롤 버튼을 종이와 손가락 아이콘으로 변경"},{build:3658,detail:"만화 화면 보정 · 한장 그림자 버튼을 사진과 그림자 아이콘으로 변경"},{build:3657,detail:"만화 화면 보정 · 선명도와 한장 그림자 바로 켜기·끄기, 선택 메뉴와 점톤·노이즈·넘김소리 세부 설정 통합"},{build:3656,detail:"만화 화면 보정 가이드 · 아이콘과 설정값의 가로 정렬, 드롭다운 화살표 및 선택 영역 복구"},{build:3655,detail:"만화 화면 보정 가이드 · 디밍, 대비, 배경화면, 밝기, 색감, 연필, 선명도, 넘김소리, 눈 효과, 점톤, 노이즈를 아이콘과 현재 설정값으로 표시"},{build:3654,detail:"만화 상단 가이드 · 편집뷰는 그리드와 연필, 즐겨찾기뷰는 펼친 책과 하트 아이콘으로 표시"},{build:3653,detail:"만화 목록 · 창 복귀와 스크롤 후 마우스를 움직일 때 정보창 표시, 예비 행 한 줄씩 보충, 창 전환과 첫 입력 진단 추가"},{build:3652,detail:"만화 목록 · 준비된 표지 행 유지, 스크롤 여유 구간에 예비 행 보충, 뷰어 복귀 시 정보창 자동 표시 억제"},{build:3651,detail:"만화 목록 · 스크롤 중 표지 정보 표시 보류, 뷰어 복귀 시 기존 카드와 목록 위치 유지"},{build:3650,detail:"만화 컷씬 옵션을 가이드로 이동하고 화이트 테마 적용"},{build:3649,detail:"만화 가이드 · 이미지 삭제 버튼과 페이지 번호 표시 메뉴 제거, 페이지 번호 항상 표시"},{build:3648,detail:"만화 뷰어 · 가이드 제목 유지, 우측 상단에 작품명 없이 페이지 표시"},{build:3647,detail:"만화 가이드 · 자동번역저장과 도장 버튼 제거, 자동스크롤·자동컷씬·자동넘김 아이콘 통일"},{build:3646,detail:"만화 가로·펼침 · 접힌 모서리 아이콘 두 개로 넘김 방향 선택 및 효과 해제"},{build:3645,detail:"만화 가이드 · 페이지 표시 옆에 고정 체크상자, 해상도 오른쪽에 닫기 버튼 배치"},{build:3644,detail:"만화 뷰어 · 상단 현재 페이지 숫자를 눌러 입력하면 마지막 입력 1초 후 이동"},{build:3643,detail:"만화 상단 가이드 · 페이지 화살표 제거, 이전·다음 파일과 폴더 이동 아이콘 적용"},{build:3642,detail:"가로와 펼침의 페이지 넘김 효과를 공통 아이콘으로 켜고 끄기 · 모드별 설정 유지"},{build:3641,detail:"가로 나눔 · 먼저 볼 절반을 선택하고 다시 누르면 해제"},{build:3640,detail:"만화 뷰어 상단 가이드 · 가로, 세로, 컷씬, 펼침을 아이콘으로 표시"},{build:3639,detail:"만화 포스터 스크롤 · 표지 행과 페이지 수를 화면 갱신에 맞춰 반영하고 제목 너비를 재사용"},{build:3638,detail:"포스터 파일 읽기와 이미지 디코딩을 별도 작업으로 분리 · 스크롤 중 배치 재계산 감소"},{build:3637,detail:"포스터 3종 · 진행 방향 96장과 반대 방향 24장 선행 준비 및 가까운 카드 순차 생성"},{build:3636,detail:"내보유 만화 표지 자동 최적화 · 세로형 250px, 가로형 520px, WebP 60%"},{build:3635,detail:"포스터 목록 이탈 시 대기 작업 정리 · 저장 장수 묶음 조회"},{build:3634,detail:"포스터 화면 우선 로딩 · 장수 조회 분리 및 표지 대기 진단"},{build:3633,detail:"포스터 3종 스크롤 최적화 · 제목과 태그 배치 시 화면 재계산 감소"},{build:3632,detail:"포스터 제목 끝 즐겨찾기 버튼 및 포스터+제목 상시 표시 모드 추가"},{build:3631,detail:"태그 목록 내보유·외부만화 전환 및 체크 색상 안내"},{build:3630,detail:"히토미 온라인 검색 태그의 성별을 태그명 뒤에 ♀·♂로 표시"},{build:3629,detail:"내용 미리보기에서 일반 페이지 전체 표시 및 긴 웹툰 상단 맞춤"},{build:3628,detail:"내용 미리보기 세로 320px 및 포스터 비율 적용"},{build:3627,detail:"내용 미리보기를 작품목록 전체 폭에 맞추고 페이지 너비 320px, 높이 최대 480px로 조정"},{build:3626,detail:"검색 결과에서 ZIP·CBZ 파일명에 대표번호 추가"},{build:3625,detail:"새로고침 시 작품 정보·내용 미리보기 옵션 상태 동기화"},{build:3624,detail:"내용 미리보기 이미지 cover 적용"},{build:3623,detail:"태그에 맞춘 정보창과 포스터 크기 내용 미리보기, 이전·다음 페이지 이동"},{build:3622,detail:"만화 UI 2.0 내용 미리보기와 페이지 바로 열기"},{build:3621,detail:"웹툰 시작 이미지 배치 직후 첫 컷 검사 및 분석·합성 시간 진단"},{build:3620,detail:"웹툰 컷씬 시작 페이지 우선 처리 및 첫 컷 표시 후 부가 UI 구성"},{build:3619,detail:"목록 크기·위치 캐시, 마우스 누름 시 시작 이미지 준비, ZIP 검증 병렬화 및 초기 긴 프레임 진단"},{build:3618,detail:"첫 장 우선 표시, 눈 효과 계산 보류, 가로뷰 부가 패널 지연 구성과 비동기 표시 진단"},{build:3617,detail:"ZIP 핸들과 검증한 페이지 목록 재사용, 시작 이미지 선행 디코딩, 첫 표시 시점별 진단 20건"},{build:3616,detail:"만화 시작 이미지 우선 읽기, ZIP 방향 기억, 포스터 미리 읽기와 이어보기 병렬 조회"},{build:3615,detail:"만화 뷰어 실행 진단에서 부가 UI 5개를 선택해 첫 화면 표시 시간을 비교할 수 있습니다."},{build:3614,detail:"만화 뷰어 실행 진단에 긴 작업별 함수, 호출 위치와 강제 레이아웃 시간을 추가했습니다."},{build:3613,detail:"만화 뷰어 실행 진단에 파일 경로·DB·페이지 읽기·메인 스레드 세부 측정을 추가했습니다."},{build:3612,detail:"만화 뷰어 실행 진단에서 작품을 클릭한 뒤 첫 화면이 보일 때까지 구간별 소요 시간을 확인할 수 있습니다."},{build:3611,detail:"작품 정보 미리보기의 대기 시간을 없애고 0.3초 페이드인과 페이드아웃을 적용했습니다."},{build:3610,detail:"포스터+정보는 마우스를 올린 작품만 즉시 생성하고 0.3초 페이드 효과와 태그 배치 캐시를 유지합니다."},{build:3609,detail:"포스터 모드에서 제목과 페이지 수, 평점, 즐겨찾기, 메뉴가 0.3초 동안 부드럽게 나타나고 사라집니다."},{build:3608,detail:"포스터+정보에서 작가·그룹·태그·보기·메뉴 위로 마우스를 옮겨도 표지 확대가 유지됩니다."},{build:3607,detail:"포스터+정보에서 작가·그룹·태그와 버튼에 마우스를 올려도 테두리와 글자색, 배경색이 바뀌지 않습니다."},{build:3606,detail:"포스터+정보에서 화면 주변의 정보를 미리 준비하고, 마우스를 올리거나 벗어나면 0.3초 동안 부드럽게 전환합니다."},{build:3605,detail:"포스터에서 작가·그룹·태그 모아보기를 닫은 뒤 평점과 즐겨찾기가 남는 현상을 수정했습니다."},{build:3604,detail:"좌우 패널 슬라이드 바에 테두리만 남기고 배경을 투명하게 변경했습니다."},{build:3603,detail:"좌우 패널을 모두 숨긴 경우에만 상단 패널 숨기기 아이콘이 활성화됩니다."},{build:3602,detail:"포스터+정보 모드에서 마우스를 올리면 제목과 태그가 즉시 표시됩니다."},{build:3601,detail:"리스트 모드를 작품 정보 미리보기 바로 위로 옮기고 세 버튼을 한 줄에 하나씩 배치했습니다."},{build:3600,detail:"포스터+정보 모드에서 표지 위 태그를 누르면 같은 태그의 보유 작품을 모아봅니다. +숫자를 누르면 전체 태그가 열립니다."},{build:3599,detail:"포스터 모드에서 마우스를 올릴 때만 일반 리스트와 같은 스타일로 페이지 수를 표시합니다."},{build:3598,detail:"포스터 모드에 페이지 수를 표시하고 작품 정보 미리보기에 전체 폴더 경로나 폴더명을 표시합니다."},{build:3597,detail:"만화 UI 2.0 설정의 리스트 모드에서 일반 리스트와 포스터 모드를 선택할 수 있습니다."},{build:3596,detail:"작품 정보창이 0.2초 후 열립니다. 배경에 투명도를 주고 태그는 ♀·♂로, 버튼은 보기·메뉴로 표시합니다."},{build:3595,detail:"만화 UI 2.0 일반 목록에서 포스터 위에 마우스를 올리면 작품 정보가 표시됩니다. 태그를 누르면 같은 태그의 보유 작품을 모아 봅니다."},{build:3594,detail:"만화 포스터 평점은 기본적으로 클릭으로 열립니다. 평점 열리는 방식에서 마우스 올리기도 켤 수 있습니다."},{build:3593,detail:"만화 관리 메뉴에서 작가·그룹 검색 이름을 누르면 목록에, 옆의 창을 누르면 모아보기 창에 결과를 표시합니다."},{build:3592,detail:"만화 UI 2.0 포스터 아래 작가나 그룹을 누르면 내 보유 작품 모아보기가 바로 열립니다."},{build:3591,detail:"만화 UI 2.0 일반 목록에서 작가와 그룹에 마우스를 올려도 확대되지 않습니다."},{build:3590,detail:'만화 UI 2.0 일반 목록에서 작가와 그룹을 나란히 표시하고 폴더명을 아래 한 줄에 표시합니다.'},{build:3589,detail:'내 보유 작품 모아보기에서도 만화 목록의 표지 비율과 채우기 방식을 사용합니다.'},{build:3588,detail:'만화 목록에서 작가·그룹 내 보유 검색을 선택하면 기존 목록을 유지한 채 작품 모아보기 창이 열립니다.'},{build:3587,detail:'만화 목록에서 작가·그룹 히토미 검색을 누르면 현재 목록을 유지한 채 작품 모아보기 창이 열립니다.'},{build:3586,detail:'만화 가이드에서 눈 효과를 OFF, 배경, 전체 중 하나로 선택할 수 있습니다.'},{build:3585,detail:'다중 선택 아이콘을 중앙에 맞추고 새로 등록한 만화 폴더의 표지를 자동으로 저장합니다.'},{build:3584,detail:'이미지 폴더와 ZIP·CBZ의 변환 설정을 통합했습니다. 원본 그대로 묶거나 이미지 형식, 품질, 크기와 원본 처리 방법을 선택하세요.'},{build:3583,detail:'작품 팝업에서 이미지 변환을 바로 열 수 있습니다. 이미지 폴더는 원본 화질과 회차를 유지해 ZIP 또는 CBZ로 묶을 수 있습니다.'},{build:3582,detail:'이미지 변환 후 원본 유지 또는 삭제를 선택할 수 있습니다. 선택은 다음 변환에도 적용되며, 삭제 전 새 파일을 검증합니다.'},{build:3581,detail:'선택한 만화를 병합하거나 즐겨찾기에 추가·해제하고 한 폴더로 이동하거나 삭제할 수 있습니다. 이미지 변환 용량은 첫 장을 제외하고 최대 두 장으로 예상합니다.'},{build:3580,detail:'이미지 변환 시 저장 폴더를 선택하고 예상 용량을 확인할 수 있습니다. 기본값은 같은 폴더, WebP 품질 60%입니다.'},{build:3579,detail:'만화 다중 선택과 범위 선택, 로컬 ZIP·CBZ 이미지 일괄 변환을 추가했습니다.'},{build:3578,detail:'만화 이미지 삭제 편집 중에는 가이드를 숨기고 편집 종료 후 기존 설정으로 복원합니다.'},{build:3577,detail:'좌우 패널 전환 시 마지막으로 선택한 포스터 크기에 맞춰 한 줄 개수를 조정하고 저장합니다.'},{build:3576,detail:'새로고침 후에도 왼쪽 레일과 오른쪽 사이드의 표시 상태를 유지합니다.'},{build:3575,detail:'세로 화면이나 좌우 패널을 숨긴 가로 화면에서 양쪽 터치 바로 레일과 사이드를 열 수 있습니다.'},{build:3574,detail:'가로 화면에서 좌우 패널을 숨긴 후 마우스를 화면 끝으로 옮기면 해당 패널이 잠시 열립니다.'},{build:3573,detail:'크리스마스 헤더를 작게 또는 크게 선택할 수 있습니다. 작게를 선택하면 높이 76px 전용 그림이 표시됩니다.'},{build:3572,detail:'크리스마스 테마에서 기존 헤더 이미지를 높이 76px로 고정하거나 원본 비율로 표시할 수 있습니다.'},{build:3571,detail:'최신 공지와 이전 업데이트를 온라인에서 갱신하고 저장한 공지는 오프라인에서도 열 수 있습니다.'},{build:3570,detail:'빌드 3569 통합 백업과 히토미 개선 공지를 추가했습니다.'},{build:3569,detail:'원본 영상이 없어도 월드컵 4강 순위와 장면 시간을 복원하고, 영상 등록 후 태그매치 후보와 전적을 다시 연결합니다.'},{build:3568,detail:'만화 폴더 재등록 후 최근·즐겨찾기 복원 오류를 고치고 외부 만화 최근·즐겨찾기와 저장파일 기록을 통합 백업에 추가했습니다.'},{build:3567,detail:'톱니바퀴의 통합 백업으로 개인 기록, 설정, 만화·영상 목록과 작품별 이미지 설정을 한 파일에 저장합니다. 이전 백업 파일도 같은 메뉴에서 복원할 수 있습니다.'},{build:3566,detail:'히토미 작가·그룹 모아보기에서 출처와 제목이 카드 가운데 좁게 잘리던 문제를 수정했습니다.'},{build:3565,detail:'히토미 포스터의 책 아이콘이나 작품 정보의 작가·그룹명을 누르면 지금 선택한 언어로 작품을 모아 봅니다. 뒤로·앞으로 이동할 수 있고 닫으면 기존 목록으로 돌아갑니다.'},{build:3564,detail:'히토미 일반 저장은 실패한 장을 자동으로 재수신합니다. 같은 작품을 다시 저장하면 임시 보관한 장을 이어 쓰고 모두 모인 뒤 파일을 만듭니다.'},{build:3563,detail:'다른 브라우저로 월드컵 전적과 회차별 TOP 4를 옮기고 화면·만화·영상 설정을 선택해 복원할 수 있습니다.'},{build:3562,detail:'파일 백업에 배우 평점·프로필·참고별칭·즐겨찾기·제외 단어와 개인 태그 컬렉션을 추가했습니다.'},{build:3561,detail:'파일 백업에 로컬 만화 마지막 페이지, 영상 이어보기와 재생 횟수, 최근 목록을 추가했습니다.'},{build:3560,detail:'브라우저 간 만화·영상 개인 기록 파일 이전, 복원 미리보기와 중복 보호, 수동 재복원 및 L 관리창 오류 안내 개선'},{build:3559,detail:'3557 업데이트 공지에 컷씬 2.0 최적화 배너를 추가하고 눈 효과 개선 안내를 다듬었습니다.'},{build:3558,detail:'과거 업데이트 공지와 빌드별 수정내역을 외부 파일로 분리하고, 한 번 불러온 기록은 기기에 저장해 다시 볼 수 있도록 개선'}];
   }
   let viewerExternalChangeLogV2397=null;
   function parseViewerExternalChangeLogV2397(source){
@@ -174857,7 +174925,7 @@ init();
   if(css && css.parentElement!==document.head)document.head.appendChild(css);
   const history=[];
   let current=0,visible=false,autoScheduled=false,touchStartX=null,touchStartY=null,restoreFocus=null;
-  const build=Number(window.viewerCurrentHtmlBuildV789)||3728;
+  const build=Number(window.viewerCurrentHtmlBuildV789)||3734;
   const cacheKey='update-history-v3571-'+build;
   const url='https://raw.githubusercontent.com/darkmons77-gif/webviewer-data/main/data/UpdateHistory.json';
   function parse(raw){
@@ -194644,7 +194712,7 @@ async function collect(){
   await addHistory(c,v);
   const skipped=attachScenes(v),actors=safePeople(await people.load());
   const tournament=await exportCup(v.roots,v),prefs=readPrefs();
-  const payload={created:Date.now(),build:3728,tournament,prefs,actors,skipped,comic:pack(c,true),video:pack(v,false)};
+  const payload={created:Date.now(),build:3734,tournament,prefs,actors,skipped,comic:pack(c,true),video:pack(v,false)};
   payload.extra=storageSnapshot(c);
   payload.shelf=await exportShelf();
   available();
@@ -196233,7 +196301,8 @@ html:is([data-wv-base-theme-v3290="white"],[data-wv-christmas-v3462]) #film3622{
    const layer=r.layer=el('div','','wvOverlay3600');
    const small=height<190||width<155;
    layer.classList.toggle('small3600',small);layer.classList.toggle('tiny3600',height<140);
-   const heading=r.heading=el('strong',parts.title||display);
+   const heading=r.heading=el('strong',posterLines3633(parts.title||display,width-(small?8:14),small?12:14,small?'small':'info').join('\n'));
+   heading.setAttribute('aria-label',parts.title||display);
    const names=r.names=el('div','','names'),chips=r.chips=el('div','','chips3600'),end=r.end=el('div','','end3600');
    const add=(parent,text,kind,name)=>{
      const b=el('button',text);b.type='button';b.dataset.action=kind;if(name)b.dataset.term=name;
@@ -196498,6 +196567,117 @@ html:is([data-wv-base-theme-v3290="white"],[data-wv-christmas-v3462]) #film3622{
  window.addEventListener('resize',()=>job&&valid()?job.layout():close());
  window.addEventListener('blur',close);
  document.addEventListener('fullscreenchange',close);
+})();
+</script>
+<style id="posterTitleTipStyle3730">
+#posterTitleTip3730 {
+ position:fixed;inset:auto;margin:0;z-index:2147483102;box-sizing:border-box;pointer-events:none;
+ width:max-content;max-width:min(440px,calc(100vw - 16px));max-height:calc(100dvh - 16px);
+ padding:9px 13px;border-radius:9px;border:1px solid #5b6b80;background:#172231;color:#f5f8ff;
+ font:600 14px/1.5 WebViewerNotoCJK,system-ui,sans-serif;text-align:left;white-space:normal;
+ word-break:normal;overflow-wrap:anywhere;text-shadow:none;box-shadow:0 4px 16px #0004;
+}
+#posterTitleTip3730[hidden]{display:none!important}
+html[data-wv-base-theme-v3290="white"] #posterTitleTip3730{background:#fff;color:#17263a;border-color:#acbed2}
+html[data-wv-christmas-v3462] #posterTitleTip3730{background:#fffaf4;color:#183352;border-color:#c38e62}
+html[data-wv-year3688] #posterTitleTip3730{background:#fff6f8;color:#57243a;border-color:#d794a9}
+</style>
+<script id="posterTitleTipScript3730">
+(()=>{
+ const list=document.getElementById('wtList'),root=document.documentElement;
+ if(!list)return;
+ let active=null,tip=null,timer=0,waitMove=false;
+ const watch=new MutationObserver(()=>hide());
+ function hide(block=false){
+   if(block===true)waitMove=true;
+   if(!active)return;
+   clearTimeout(timer);watch.disconnect();active=null;
+   if(tip){
+     if(tip.hidePopover&&tip.matches(':popover-open'))tip.hidePopover();
+     tip.hidden=true;
+   }
+ }
+ // Choose an open edge of the card, avoiding both the information panel and
+ // the filmstrip. Only read geometry once the mouse has settled.
+ function place(card){
+   const origin=card.getBoundingClientRect(),gap=7,W=innerWidth,H=innerHeight;
+   const panels=[origin];
+   for(const id of ['wvInfo3595','film3622']){
+     const el=document.getElementById(id);
+     if(!el||el.hidden||el.inert)continue;
+     const r=el.getBoundingClientRect();if(r.width&&r.height)panels.push(r);
+   }
+   for(const max of [440,280]){
+     tip.style.maxWidth=Math.max(1,Math.min(max,W-16))+'px';
+     const w=tip.offsetWidth,h=tip.offsetHeight;
+     const clamp=(v,b)=>Math.max(8,Math.min(b-8,v));
+     const cx=clamp((origin.left+origin.right-w)/2,W-w),cy=clamp((origin.top+origin.bottom-h)/2,H-h);
+     const options=[];
+     for(const r of panels){
+       const above=r.top-h-gap,below=r.bottom+gap,left=r.left-w-gap,right=r.right+gap;
+       options.push([cx,above],[cx,below],[right,cy],[left,cy],
+         [left,above],[right,above],[left,below],[right,below]);
+     }
+     for(let [x,y] of options){
+       x=clamp(x,W-w);y=clamp(y,H-h);
+       if(panels.some(r=>x<r.right+3&&x+w>r.left-3&&y<r.bottom+3&&y+h>r.top-3))continue;
+       tip.style.left=Math.round(x)+'px';tip.style.top=Math.round(y)+'px';return;
+     }
+   }
+   // On cramped screens prefer a visible full title in the existing preview.
+   const info=document.querySelector('#wvInfo3595:not([hidden]) h3');
+   if(info&&info.textContent===tip.textContent&&info.getBoundingClientRect().height>0){hide();return;}
+   tip.style.left='8px';tip.style.top=origin.top>H-origin.bottom?'8px':Math.max(8,H-tip.offsetHeight-8)+'px';
+ }
+ function show(){
+   const item=active;
+   if(!item)return;
+   const {card,image,key}=item;
+   if(!image.isConnected||!list.contains(card)||!card.contains(image)||card.dataset.wtValue!==key||!image.matches(':hover')||
+      !root.hasAttribute('data-comic-poster-v3597')||!comicCaptionExtraV3590(list)||
+      document.hidden||list.classList.contains('wvReaderIsolateV2514'))return hide();
+   const cap=card.querySelector('.wtThumbCap');
+   const title=cap?.querySelector('.wtComicTitleV1094')?.textContent.trim()||
+     comicLiteTitleV1300(cap?.dataset.display||card.dataset.display||'');
+   if(!title)return hide();
+   if(!tip){
+     tip=document.createElement('div');tip.id='posterTitleTip3730';tip.setAttribute('role','tooltip');
+     if(tip.showPopover)tip.setAttribute('popover','manual');
+     document.body.append(tip);
+   }
+   tip.textContent=title;tip.hidden=false;
+   if(tip.showPopover&&!tip.matches(':popover-open'))tip.showPopover();
+   place(card);
+   if(active){
+     watch.observe(card,{attributes:true,attributeFilter:['data-wt-value','data-display'],childList:true});
+     if(cap)watch.observe(cap,{subtree:true,characterData:true,childList:true,attributes:true,attributeFilter:['data-display']});
+     watch.observe(root,{attributes:true,attributeFilter:['data-comic-poster-v3597','data-title3632','data-comic-info-v3600']});
+   }
+ }
+ function enter(e){
+   if(waitMove||e.pointerType!=='mouse'||e.buttons||!root.hasAttribute('data-comic-poster-v3597'))return;
+   const image=e.target.closest?.('.wtThumbImgWrap');
+   if(!image||e.target.closest('.wtThumbRating,.wtThumbStyleRating,.comicOwnedRatingHostV2076,.wtThumbImgWrap [title]:not(img)'))return hide();
+   if(active?.image===image)return;
+   hide();
+   const card=image.closest('.wtThumbItem.comicOwnedCaptionActionsV1587');
+   if(!card||!comicCaptionExtraV3590(list))return;
+   active={card,image,key:card.dataset.wtValue};
+   timer=setTimeout(show,500);
+ }
+ list.addEventListener('pointerover',enter,true);
+ list.addEventListener('pointerout',e=>{
+   if(active&&(!(e.relatedTarget instanceof Node)||!active.image.contains(e.relatedTarget)))hide();
+ },true);
+ list.addEventListener('pointermove',e=>{
+   if(!waitMove||e.pointerType!=='mouse'||e.buttons||(!e.movementX&&!e.movementY))return;
+   waitMove=false;enter(e);
+ },true);
+ for(const event of ['scroll','wheel','pointerdown','pointercancel','resize','blur'])
+   window.addEventListener(event,()=>hide(true),{capture:event!=='blur',passive:true});
+ window.addEventListener('keydown',e=>{if(e.key==='Escape')hide(true)},true);
+ document.addEventListener('visibilitychange',()=>hide(true));
+ document.addEventListener('fullscreenchange',()=>hide(true));
 })();
 </script>
 <script id="comicPosterHoverMotionScriptV1456">
@@ -207554,6 +207734,36 @@ html #wtLayer #wtList.wtShelfThemeOnV1217.comicMarumaruListV1666 .mmCardV1666>.w
   border:1px solid #151515!important;
   box-shadow:0 0 0 1px rgba(0,0,0,.78),4px 6px 11px rgba(10,5,1,.74),0 12px 14px -7px rgba(0,0,0,.88),1px 0 0 rgba(255,239,210,.18)!important;
 }
+.wvOwnedMergeOrderV3518 .ownedTitles3731{overflow:auto;max-height:94dvh!important;text-align:left;}
+.ownedTitles3731>strong{text-align:center}
+.ownedTitles3731 .inlineList3731{min-height:104px!important;overscroll-behavior:contain;scrollbar-width:thin}
+.ownedTitles3731 .mergeTitle3731,.ownedTitles3731 .mergeWork3731{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;padding:8px 10px;border-radius:8px;background:#21364a;border:1px solid #486481;flex:none}
+.ownedTitles3731 .mergeTitle3731{background:#172d41;border-color:#5896c9}
+.ownedTitles3731 .mergeTitle3731 label{flex:auto;color:#9fd7ff;font-weight:700;font-size:14px}
+.ownedTitles3731 .mergeWork3731:first-child{background:#2c3746;border-color:#768a9d}
+.ownedTitles3731 .mergeWork3731.picked3731{background:#254c72;border-color:#71bcff}
+.ownedTitles3731 .mergeLine3731{display:flex;align-items:center;gap:7px;color:#c2ddf3;min-width:0}
+.ownedTitles3731 .mergeRows3731{display:grid;gap:6px;grid-template-columns:minmax(0,1fr)}
+.ownedTitles3731 .mergeLine3731 button{min-height:30px!important;padding:4px 9px!important;white-space:nowrap;font-size:12px!important}
+.ownedTitles3731 .mergeLine3731 small{white-space:nowrap;font-size:12px}
+.ownedTitles3731 .mergeLine3731 label{font-variant-numeric:tabular-nums}
+.ownedTitles3731 .mergeSource3731 b{flex:none;color:#a8dafe}
+.ownedTitles3731 .mergeSourceName3731{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:12px}
+.ownedTitles3731 .mergeGrip3731{cursor:grab;padding:0 6px;line-height:22px;font-size:19px;user-select:none}
+.ownedTitles3731 .mergeInput3731{box-sizing:border-box;min-width:0;flex:1 1 0;padding:7px 9px;background:#101e2d;color:#fff;caret-color:white;border:1px solid #6787a6;border-radius:5px;font:inherit;text-align:left}
+.ownedTitles3731 #wvMergedTitle3731{font-size:14px;font-weight:600}
+.ownedTitles3731 .mergeNote3731{color:#a4e2d8;overflow-wrap:anywhere;font-size:12px}
+.ownedTitles3731 .mergeError3731{color:#ffc0b4;overflow-wrap:anywhere}
+.ownedTitles3731 :is(.mergeNote3731,.mergeError3731):empty{display:none}
+.ownedTitles3731 .mergeInput3731[aria-invalid=true]{border-color:#ff9484}
+@media(max-width:540px){
+ .wvOwnedMergeOrderV3518 .ownedTitles3731{padding:10px!important;gap:6px!important}
+ .ownedTitles3731 .mergeLine3731{gap:4px}
+ .ownedTitles3731 .mergeField3731 .mergeLine3731{flex-wrap:wrap}
+ .ownedTitles3731 .mergeField3731 input{flex:1 0 55%}
+ .ownedTitles3731 .mergeTitle3731 .mergeLine3731:first-child{flex-wrap:wrap}
+ .ownedTitles3731 .mergeField3731 small{margin-left:auto}
+}
 #wtHitomiMultiOrderV1933 button:disabled{opacity:.38;cursor:not-allowed!important}
 #wtHitomiMultiOrderV1933 button:focus-visible,#wtHitomiMultiOrderV1933 input:focus-visible{outline:2px solid #abd7ff;outline-offset:2px}
 </style>
@@ -207954,6 +208164,217 @@ window.ComicHitomiMergedNameV1935=(()=>{'use strict';
    });
  }
 
+ // The preview and the ZIP writer must split page runs identically. A work may
+ // already contain chapters, or the same folder may occur in disjoint runs.
+ function ownedRuns3729(src,pages,entries){
+   const runs=[],titles=window.ComicHitomiMergeTitleV1933;
+   for(const page of pages){
+     const key=page.name.includes('/')?page.name.split('/')[0]:'';
+     if(!runs.length||runs.at(-1).key!==key)runs.push({key,images:[]});
+     runs.at(-1).images.push(page);
+   }
+   const single=singleSourceIdV3522(src,entries,runs);
+   for(const run of runs){
+     const key=run.key,folderId=explicitFolderIdV3522(key);
+     const label=key&&!(single&&(!folderId||folderId===single))?titles.safe(key.replace(/^\d{1,6}[_ -]/u,''),100):titles.folderName(src.title,single||'',100);
+     run.label=label||'작품';
+     const suffix=/ \(\d{6,8}\)$/u.exec(run.label)?.[0]||'';
+     run.suffix=run.label.length>suffix.length?suffix:'';
+     run.base=run.label.slice(0,run.label.length-run.suffix.length);
+   }
+   return {runs,single};
+ }
+ function folderText3729(row){
+   const title=row.text.trim();
+   if(title===row.base)return row.base+row.suffix;
+   if(!title)throw Error('서브폴더 제목을 입력하세요.');
+   if(/[\\/:*?"<>|\x00-\x1f\x7f]/u.test(title)||title.endsWith('.'))throw Error('폴더명에 사용할 수 없는 문자나 끝의 마침표를 지워 주세요.');
+   if(/\(\d{6,8}\)$/u.test(title))throw Error('작품번호는 기존 연결을 유지하므로 제목 끝에 직접 입력하지 마세요.');
+   const full=title+row.suffix;
+   if(Array.from(full).length>100||encoder.encode(full).length>249)throw Error('제목이 너무 깁니다. 번호를 포함해 100자, 한글은 약 83자까지 입력하세요.');
+   return full;
+ }
+ const trimMergeTags3732=v=>String(v).replace(/\.(?:zip|cbz)$/iu,'')
+   .replace(/(?:\s*\[[^\]]{1,100}\])+(?:\s*[-–—]\s*[^/]+)?$/u,'').trimEnd();
+ // Suggest a range only when the source titles identify one continuous series.
+ // Strip trailing translation labels for matching, then put the original suffix back.
+ function mergedTitle3731(st,items){
+   const base=physicalNameV3522(st.oldValue);
+   const naming=window.ComicHitomiMergedNameV1935;
+   if(!naming?.propose)return base;
+   const physical=[base,...items.map(x=>physicalNameV3522(x.localValue))];
+   const display=[st.oldDisplay,...items.map(x=>x.title)];
+   const trimTags=trimMergeTags3732;
+   for(const labels of [display,physical]){
+     const exact=naming.propose(base,labels,true);
+     if(exact)return exact;
+     const stem=trimTags(base);
+     const proposed=naming.propose(stem,labels.map(trimTags),true);
+     if(proposed&&proposed.length+base.length-stem.length<=235-4)return proposed+base.slice(stem.length);
+   }
+   // Some archives place the episode unit before the number (e.g. 話1).
+   // Require identical titles and a gapless sequence, not just similar names.
+   const core=trimTags(base).replace(/\s*\(\d{6,8}\)$/u,'');
+   const numbered=v=>/^(.*(?:話|화|회|권|편|巻)\s*)(\d{1,4})$/u.exec(v);
+   const match=numbered(core);
+   if(match){
+     const parse=v=>numbered(window.ComicHitomiMergeTitleV1933.folderTitle(trimTags(v)));
+     const first=parse(base),all=physical.map(parse);
+     if(first&&all.every((v,i)=>v&&v[1]===first[1]&&Number(v[2])===Number(first[2])+i)){
+       const suggested=core+'~'+all.at(-1)[2]+base.slice(core.length);
+       if(suggested.length<=231)return suggested;
+     }
+   }
+   return base;
+ }
+ async function checkMergedPath3731(plan,dir){
+   if(!plan)return;
+   if(!await api()?.ready)throw Error('작품번호 저장소를 확인할 수 없습니다.');
+   if(sourceValues().some(row=>row.value===plan.newValue)||api()?.get?.(plan.newValue)?.length)
+     throw Error('같은 이름으로 등록된 작품이 있습니다. 다른 통합 제목을 입력하세요.');
+   try{await dir.getFileHandle(plan.newName);}
+   catch(e){if(e?.name==='NotFoundError')return;if(e?.name!=='TypeMismatchError')throw e;}
+   throw Error('같은 폴더에 이미 있는 이름입니다. 다른 통합 제목을 입력하세요.');
+ }
+ function inlineTitles3731(st,opts,panel,desc,old,list,okay,makeBtn,ended,draw,choose,move){
+   const files=new Map(),blocks=new Map(),pageSize=20;
+   const representative={id:st.oldValue,localValue:st.oldValue,title:st.oldDisplay};
+   const sources=[representative,...opts];
+   const base=physicalNameV3522(st.oldValue),ext=st.oldValue.match(/\.(?:zip|cbz)$/i)[0];
+   const suggestion=mergedTitle3731(st,opts);
+   let ready=false,dragId=null;
+   const el=(tag,cls,text='')=>{const n=document.createElement(tag);n.className=cls;n.textContent=text;return n;};
+   const top=el('div','mergeTitle3731'),name=el('input','mergeInput3731');
+   name.type='text';name.id='wvMergedTitle3731';name.value=suggestion;name.spellcheck=false;name.autocomplete='off';
+   const label=el('label','','예상 통합 제목');label.htmlFor=name.id;
+   const line=el('div','mergeLine3731'),heading=el('div','mergeLine3731'),preview=el('div','mergeNote3731');
+   const notice=el('div','mergeError3731');notice.setAttribute('role','alert');
+   const original=makeBtn('기존 제목',()=>setTitle(base)),auto=makeBtn('추천 제목',()=>setTitle(suggestion));
+   original.title=base+ext;
+   heading.append(label,original);if(suggestion!==base)heading.append(auto);
+   line.append(name,el('b','',ext));top.append(heading,line,preview,notice);
+   panel.classList.add('ownedTitles3731');panel.insertBefore(top,desc);old.remove();
+   list.classList.add('inlineList3731');
+   desc.textContent='서브폴더 제목을 확인하는 중…';okay.disabled=true;
+   function setTitle(value){name.value=value;reflect();name.focus();}
+   function prepare(){
+     const value=name.value.trim();
+     if(!value)throw Error('통합 제목을 입력하세요.');
+     if(value===base||value===base+ext)return null;
+     if(!window.ComicDisplayPhysicalRenameV1804?.rename)throw Error('파일명 변경 기능을 사용할 수 없습니다.');
+     if(/\.(?:zip|cbz)\.(?:zip|cbz)$/i.test(value))throw Error('확장자는 자동으로 붙습니다. 중복된 확장자를 지워 주세요.');
+     const plan=window.ComicDisplayPhysicalRenameV1804.prepare(st.oldValue,value);
+     if(encoder.encode(plan.newName).length>255)throw Error('통합 제목이 너무 깁니다. 파일명을 줄여 주세요.');
+     return plan;
+   }
+   function reflect(){
+     let plan=null;
+     try{plan=prepare();notice.textContent='';}
+     catch(e){notice.textContent=String(e.message||e).replaceAll('Display 제목','통합 제목');}
+     name.setAttribute('aria-invalid',String(!!notice.textContent));
+     preview.textContent=notice.textContent?'':plan?'병합 후 실제 파일명 · '+plan.newName:'기존 파일명 유지 · '+base+ext;
+     okay.textContent=plan?'제목 변경 및 병합':'이 순서로 병합';
+   }
+   name.oninput=reflect;reflect();
+   function select(id){
+     for(const [v,box] of blocks)box.classList.toggle('picked3731',v===id);
+   }
+   function drawRows(file,box,start){
+     const fields=el('div','mergeRows3731'),nav=el('div','mergeLine3731');
+     const offset=file.page*pageSize;
+     for(const [k,row] of file.rows.slice(offset,offset+pageSize).entries()){
+       const serial=pad(start+offset+k,5)+'_',cell=el('div','mergeField3731'),line=el('div','mergeLine3731');
+       const field=el('input','mergeInput3731'),error=el('div','mergeError3731');
+       field.type='text';field.autocomplete='off';field.spellcheck=false;field.value=row.text;
+       field.id='wvMergeFolder3729_'+(start+offset+k-1);field.setAttribute('aria-label',serial+' 서브폴더 제목');
+       const prefix=el('label','',serial);prefix.htmlFor=field.id;
+       if(row.key)field.title='기존 폴더 · '+row.key;
+       const reset=makeBtn('복원',()=>{field.value=row.base;field.oninput();field.focus();});
+       reset.title='서브폴더 제목을 원래대로';reset.disabled=row.text===row.base;
+       error.setAttribute('role','alert');
+       field.oninput=()=>{
+         row.text=field.value;reset.disabled=row.text===row.base;
+         try{folderText3729(row);error.textContent='';}catch(e){error.textContent=e.message;}
+         field.setAttribute('aria-invalid',String(!!error.textContent));
+       };
+       line.append(prefix,field);if(row.suffix)line.append(el('span','',row.suffix));
+       line.append(el('small','',row.count+'장'),reset);cell.append(line,error);fields.append(cell);
+     }
+     box.append(fields);
+     if(file.rows.length>pageSize){
+       const prev=makeBtn('이전',()=>{file.page--;draw();}),next=makeBtn('다음',()=>{file.page++;draw();});
+       prev.disabled=!offset;next.disabled=offset+pageSize>=file.rows.length;
+       nav.append(prev,el('span','',(file.page+1)+' / '+Math.ceil(file.rows.length/pageSize)),next);box.append(nav);
+     }
+   }
+   function render(items,chosen){
+     blocks.clear();if(!ready)return;
+     let start=1;
+     for(const [i,src] of [representative,...items].entries()){
+       const file=files.get(src.localValue),box=el('div','mergeWork3731');
+       blocks.set(src.id,box);
+       const header=el('div','mergeLine3731 mergeSource3731');
+       if(i){
+         const grip=el('span','mergeGrip3731','⠿');grip.title='드래그하여 작품 순서 변경';grip.draggable=true;
+         grip.ondragstart=e=>{dragId=src.id;choose(src.id);e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',src.id);};
+         grip.ondragend=()=>{dragId=null;};
+         box.ondragover=e=>{if(dragId){e.preventDefault();e.dataTransfer.dropEffect='move';}};
+         box.ondrop=e=>{if(!dragId)return;e.preventDefault();const id=dragId;dragId=null;move(id,i-1);};
+         box.onfocusin=box.onclick=()=>choose(src.id);
+         header.append(grip);
+       }
+       const source=el('span','mergeSourceName3731',src.title);source.title=src.title;
+       header.append(el('b','',i?'추가작 '+i:'대표작 · 고정'),source);
+       box.append(header);drawRows(file,box,start);start+=file.rows.length;
+       list.append(box);
+     }
+     select(chosen);
+   }
+   async function load(){
+     try{
+       let count=0;
+       for(const source of sources){
+         if(ended())return;
+         desc.textContent='서브폴더 확인 중 · '+(++count)+' / '+sources.length;
+         const info=await zip().findFile(source.localValue),file=await info.handle.getFile();
+         const pages=await zip().central(file),entries=await parseZip(file);
+         if(!pages.length)throw Error('이미지 페이지가 없습니다. '+source.title);
+         const {runs}=ownedRuns3729({title:source.title,value:source.localValue},pages,entries);
+         files.set(source.localValue,{size:file.size,modified:file.lastModified,page:0,rows:runs.map(r=>({
+           key:r.key,count:r.images.length,base:r.base,suffix:r.suffix,text:r.base
+         }))});
+       }
+       if(ended())return;
+       desc.textContent='서브폴더 제목 · 각 줄에서 바로 수정하세요. 순번은 자동으로 붙고, 추가 원본 삭제는 병합 후 선택합니다.';
+       ready=true;draw();okay.disabled=false;
+     }catch(e){
+       if(ended())return;
+       ready=false;okay.disabled=true;desc.textContent='서브폴더 확인 실패 · '+String(e?.message||e);
+       desc.append(makeBtn('다시 확인',load));
+     }
+   }
+   function validate(items){
+     if(!ready)return false;
+     reflect();if(notice.textContent){name.focus();return false;}
+     let index=0,changes=0;
+     for(const src of [representative,...items]){
+       const file=files.get(src.localValue);
+       for(const [k,row] of file.rows.entries()){
+         try{folderText3729(row);}
+         catch(e){
+           file.page=Math.floor(k/pageSize);draw();
+           const input=document.getElementById('wvMergeFolder3729_'+index);input.oninput();input.focus();return false;
+         }
+         if(row.text.trim()!==row.base)changes++;
+         index++;
+       }
+     }
+     st.folderEdits3729=structuredClone(files);
+     st.mergeTitle3731={rename:prepare(),changes};
+     return true;
+   }
+   return {render,select,validate,load,fail(e){notice.textContent=String(e?.message||e);name.focus();}};
+ }
  // v1933: A preview-only order editor. Existing representative stays first; individual
  // newly selected works can be dragged, moved or positioned by ordinal number.
  function chooseOrderV1933(st,selected){
@@ -207983,9 +208404,18 @@ window.ComicHitomiMergedNameV1935=(()=>{'use strict';
      const index=document.createElement('input');index.type='number';index.min='2';index.max=String(opts.length+1);index.step='1';index.title='대표작을 포함한 이동할 순번';index.setAttribute('aria-label','병합 순번');index.style.cssText='width:64px;padding:6px;background:#111f30;color:white;border:1px solid #6c8cac;border-radius:4px';
      const jump=makeBtn('순번 이동',()=>{const n=Number(index.value);if(Number.isInteger(n)&&n>=2&&n<=items.length+1)move(chosen,n-2);else index.focus();});
      index.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();jump.click();}};
-     const reset=makeBtn('초기화',()=>{items=[...opts];chosen=items[0]?.id||null;draw();});
+     const reset=makeBtn(owned?'순서 초기화':'초기화',()=>{items=[...opts];chosen=items[0]?.id||null;draw();});
      function move(id,dest){const pos=items.findIndex(x=>x.id===id);if(pos<0||dest<0||dest>=items.length||pos===dest)return;const [x]=items.splice(pos,1);items.splice(dest,0,x);chosen=id;draw();}
-     function draw(){const scroll=list.scrollTop;list.replaceChildren();items.forEach((x,i)=>{
+     let editor;
+     function selectWork(id){chosen=id;editor.select(chosen);syncOrder();}
+     function syncOrder(){
+       const pos=items.findIndex(x=>x.id===chosen);
+       indicator.textContent=(owned?'선택 ':'신규 ')+(pos+1)+'/'+items.length;
+       up.disabled=pos<=0;down.disabled=pos<0||pos===items.length-1;index.value=String(pos+2);
+     }
+     function draw(){const scroll=list.scrollTop;list.replaceChildren();
+       if(owned)editor.render(items,chosen);
+       else items.forEach((x,i)=>{
        const r=document.createElement('div');r.style.cssText=rowStyle+';'+(x.id===chosen?'border-color:#71bcff;background:#254c72;':'');r.draggable=true;r.title=titles.stripNumber(x.title);
        const grip=document.createElement('span');grip.textContent='⠿';grip.title='드래그하여 이동';grip.style.cssText='cursor:grab;color:#b5d0e5;font-size:18px';
        const n=document.createElement('span');n.textContent=String(i+2).padStart(4,'0');n.style.cssText='color:#d4e7fa;min-width:34px;font-variant-numeric:tabular-nums';
@@ -207998,20 +208428,32 @@ window.ComicHitomiMergedNameV1935=(()=>{'use strict';
        r.ondragleave=()=>{r.style.borderColor=x.id===chosen?'#71bcff':'#486481';};
        r.ondrop=e=>{e.preventDefault();move(drag||e.dataTransfer.getData('text/plain'),items.findIndex(y=>y.id===x.id));};
        r.ondragend=()=>{drag=null;draw();};list.append(r);
-     });const pos=items.findIndex(x=>x.id===chosen);indicator.textContent='신규 '+(pos+1)+'/'+items.length;up.disabled=pos<=0;down.disabled=pos<0||pos===items.length-1;index.value=String(pos+2);list.scrollTop=scroll;}
+     });syncOrder();list.scrollTop=scroll;}
      controls.append(indicator,up,down,index,jump,reset);
      const foot=document.createElement('div');foot.style.cssText='display:flex;justify-content:flex-end;gap:8px;border-top:1px solid #47627c;padding-top:10px';
      const finish=value=>{if(ended)return;ended=true;document.removeEventListener('keydown',onKey,true);shade.remove();resolve(value);};
      const onKey=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();finish(null);}};
      const cancel=makeBtn('취소',()=>finish(null));const okay=makeBtn('이 순서로 병합',()=>finish([...items]));okay.style.background='#256aab';
-     if(owned)okay.onclick=async()=>{okay.disabled=true;try{
+     if(owned)okay.onclick=async()=>{
+       if(okay.disabled||!editor.validate(items))return;
+       okay.disabled=true;panel.inert=true;
+       const ordered=[...items];
+       try{
        const handle=st.ownedMergeRootV3518?.handle;
        const granted=handle?.requestPermission?await handle.requestPermission({mode:'readwrite'}):await handle?.queryPermission?.({mode:'readwrite'});
        if(granted!=='granted')throw Error('대표 작품 폴더의 쓰기 권한이 필요합니다.');
-       finish([...items]);
-     }catch(e){alert(String(e?.message||e));okay.disabled=false;}};
-     foot.append(cancel,okay);panel.append(head,desc,old,list,controls,foot);shade.append(panel);
-     shade.onclick=e=>{if(e.target===shade)finish(null);};document.addEventListener('keydown',onKey,true);document.body.append(shade);if(owned)shade.showModal();draw();
+       if(ended)return;
+       const plan=st.mergeTitle3731.rename;
+       if(plan){
+         const parent=await parentOf(await zip().findFile(st.oldValue));
+         await checkMergedPath3731(plan,parent.dir);
+       }
+       finish(ordered);
+     }catch(e){panel.inert=false;okay.disabled=false;if(!ended)editor.fail(e);}};
+     foot.append(cancel,okay);panel.append(head,desc,old,list,controls,foot);
+     if(owned)editor=inlineTitles3731(st,opts,panel,desc,old,list,okay,makeBtn,()=>ended,draw,selectWork,move);
+     shade.append(panel);
+     shade.onclick=e=>{if(e.target===shade)finish(null);};document.addEventListener('keydown',onKey,true);document.body.append(shade);if(owned){shade.showModal();void editor.load();}draw();
    });
  }
  // Order groups as numbered ZIP folder names, not gallery IDs. All files are
@@ -208154,7 +208596,7 @@ window.ComicHitomiMergedNameV1935=(()=>{'use strict';
    })().catch(e=>console.warn('[Hitomi manifest restore]',e)).finally(()=>restoringManifestV3522.delete(value));
    restoringManifestV3522.set(value,task);return task;
  }
- async function ownedBatchPlanV3518(original,sources,representative){
+ async function ownedBatchPlanV3518(original,sources,representative,edits=null){
    const plan=[],groups=[],manifest=[],seen=new Set(),hitomiIds=new Set();let count=0,oldCount=0;
    const all=[{file:original,title:representative.display,value:representative.value},...sources];
    for(let i=0;i<all.length;i++){
@@ -208163,25 +208605,28 @@ window.ComicHitomiMergedNameV1935=(()=>{'use strict';
      if(!pages.length||entries.filter(e=>IMAGE.test(e.name)).length!==pages.length||pages.some(e=>!map.has(e.name))||map.size!==entries.length)throw Error('ZIP 이미지 목록을 안전하게 확인할 수 없습니다: '+src.title);
      count+=pages.length;if(count>65000)throw Error('병합한 이미지가 65,000장을 초과합니다.');
      if(i===0){oldCount=pages.length;for(const entry of entries)if(!IMAGE.test(entry.name)&&entry.name!==MANIFEST_V2057)plan.push({entry,name:entry.name});}
-     const runs=[];
-     // Preserve exact reader order (including cover-first sorting) rather
-     // than regrouping noncontiguous pages by directory.
-     for(const page of pages){
-       const key=page.name.includes('/')?page.name.split('/')[0]:'';
-       if(!runs.length||runs.at(-1).key!==key)runs.push({key,images:[]});
-       runs.at(-1).images.push(page);
-     }
-     const remap=new Map(),split=new Set(),titles=window.ComicHitomiMergeTitleV1933;
-     const single=singleSourceIdV3522(src,entries,runs);
+     const {runs,single}=ownedRuns3729(src,pages,entries);
+     const saved=edits?.get(src.value);
+     if(edits&&(!saved||saved.size!==src.file.size||saved.modified!==src.file.lastModified||
+       saved.rows.length!==runs.length||runs.some((run,k)=>{
+         const r=saved.rows[k];
+         return r.key!==run.key||r.count!==run.images.length||r.base!==run.base||r.suffix!==run.suffix;
+       })))throw Error('서브폴더 편집 후 작품이 변경되었습니다. 순서와 제목을 다시 확인해 주세요. '+src.title);
+     const remap=new Map(),split=new Set();
      for(const id of originalIdsV3522(src))hitomiIds.add(id);
-     for(const {key,images} of runs){
-       const folderId=explicitFolderIdV3522(key);
-       const label=key&&!(single&&(!folderId||folderId===single))?titles.safe(key.replace(/^\d{1,6}[_ -]/u,''),100):titles.folderName(src.title,single||'',100);
+     for(const [k,{key,images,label:originalLabel}] of runs.entries()){
+       const label=saved?folderText3729(saved.rows[k]):originalLabel;
        const folder=String(groups.length+1).padStart(5,'0')+'_'+(label||'작품');
        if(!validName(folder))throw Error('안전하지 않은 회차 폴더명: '+folder);
        if(remap.has(key))split.add(key);else remap.set(key,folder);
        groups.push(label);
        images.forEach((page,k)=>plan.push({entry:map.get(page.name),name:folder+'/'+pad(k+1,5)+'.'+basenameExt(page.name)}));
+     }
+     // Keep the representative's sidecar files inside the renamed chapter.
+     if(i===0&&saved)for(const item of plan){
+       if(IMAGE.test(item.name)||!item.name.includes('/'))continue;
+       const key=item.name.split('/')[0];
+       if(remap.has(key)&&!split.has(key))item.name=remap.get(key)+item.name.slice(key.length);
      }
      for(const row of entries.manifestV2057||[]){
        const folder=remap.get(row.folder);
@@ -208221,6 +208666,7 @@ window.ComicHitomiMergedNameV1935=(()=>{'use strict';
    const temp=[],local=[];let mergedIds=null,keepRecovery=false;
    try{
      update(owned?'보유 ZIP '+selected.length+'개 확인 중…':'다중 병합 시작 · 전체 신규 작품 '+selected.length+'개 다운로드/검증');
+     const requested=owned?st.mergeTitle3731?.rename:null;
      const representative=sourceValues().find(row=>row.value===st.oldValue);
      if(owned&&!representative)throw Error('대표 작품이 보유 목록에 없습니다.');
      if(owned&&wtActualDeletePendingV1822.has(st.oldValue))throw Error('대표 작품의 삭제 작업이 진행 중입니다.');
@@ -208267,9 +208713,16 @@ window.ComicHitomiMergedNameV1935=(()=>{'use strict';
        }
        sources.push({id,title:owned?loc.display:x.title,file,local:loc,value:loc?.value});
      }
-     const plan=owned?await ownedBatchPlanV3518(original,sources,representative):await batchPlanV1933(original,sources,st.oldDisplay,st.oldValue);
+     const plan=owned?await ownedBatchPlanV3518(original,sources,representative,st.folderEdits3729):await batchPlanV1933(original,sources,st.oldDisplay,st.oldValue);
      if(owned)for(const linked of plan.hitomiIds||[])allIds.add(linked);
-     mergedIds=[...allIds].map(number).filter(x=>x&&!api()?.originalIds?.(st.oldDisplay,st.oldValue)?.has(x));
+     if(requested){
+       if(requested.oldValue!==st.oldValue||requested.oldName!==parent.name)throw Error('대표 파일이 변경되었습니다. 다시 선택해 주세요.');
+       for(const id of originalIdsV3522(representative))allIds.add(id);
+     }
+     // The representative may lose its filename ID when a custom title is used.
+     const primary=api()?.originalIds?.(st.oldDisplay,st.oldValue);
+     const nextPrimary=requested?api().originalIds(requested.newName,requested.newValue):primary;
+     mergedIds=[...allIds].map(number).filter(x=>x&&!(primary?.has(x)&&nextPrimary?.has(x)));
      mergedIds=[...new Set(mergedIds)];if(mergedIds.length>100)throw Error('추가 시리즈 번호가 100개를 넘습니다.');
      update('전체 '+plan.newCount+'장 준비 완료 · ZIP 구성 중…');
      merged=await tempFile(dir,'batch_merged');const writer=new Writer(await merged.handle.createWritable({keepExistingData:false}));
@@ -208280,6 +208733,7 @@ window.ComicHitomiMergedNameV1935=(()=>{'use strict';
      for(const row of local){const f=await row.info.handle.getFile();if(f.size!==row.file.size||f.lastModified!==row.file.lastModified)throw Error('병합 중 보유 작품 ZIP이 변경되었습니다.');}
      backup=await tempFile(dir,'batch_original');await writeCopy(backup.handle,original);await compareFiles(original,await backup.handle.getFile());
      if(owned){
+       if(requested)await checkMergedPath3731(requested,dir);
        const currentRows=new Set(sourceValues().map(r=>r.value));
        if(!currentRows.has(st.oldValue)||local.some(r=>!currentRows.has(r.value)))throw Error('병합 중 보유 목록이 변경되었습니다.');
        const latest=await info.handle.getFile();if(latest.size!==original.size||latest.lastModified!==original.lastModified)throw Error('백업 중 대표 ZIP이 변경되었습니다.');
@@ -208287,6 +208741,24 @@ window.ComicHitomiMergedNameV1935=(()=>{'use strict';
      update('전체 파일 검증 완료 · 대표 ZIP에 합본 적용 중…');
      replaced=true;await writeCopy(info.handle,result);await compareFiles(result,await info.handle.getFile());
      await api().save(st.oldValue,mergedIds);committed=true;
+     // The final filename was explicitly shown and accepted in the order dialog.
+     // Keep all additional originals on any post-commit rename failure.
+     let renamed3731=null;
+     if(requested){
+       const display=requested.newName.slice(0,-4);
+       try{
+         update('병합 검증 완료 · 통합 제목과 작품 기록 이전 중…');
+         renamed3731=await window.ComicDisplayPhysicalRenameV1804.rename({oldValue:st.oldValue,newDisplay:display,root:info.root});
+         st.oldValue=renamed3731.newValue;st.oldDisplay=display;
+         try{zip().forgetCachedV1205(x=>String(x).includes(requested.oldValue));}catch(_){}
+       }catch(e){
+         const message='병합은 완료됐지만 통합 제목 변경 상태를 확인해 주세요. 추가 원본은 모두 유지했습니다.\n'+String(e?.message||e);
+         try{zip().forgetCachedV1205(x=>String(x).includes(requested.oldValue)||String(x).includes(requested.newValue));
+           await zip().rescanExactV1085(st.oldValue);}catch(_){}
+         candidatesCache=null;window.dispatchEvent(new Event('webtoonlist:changed'));
+         update(message);return {ok:false,error:message,message,representative:st.oldValue};
+       }
+     }
      // Only after a validated commit may original local B archives be removed.
      const removed=[];const errors=[];
      let removeSources=!owned;
@@ -208320,18 +208792,9 @@ window.ComicHitomiMergedNameV1935=(()=>{'use strict';
      if(dir){for(const t of [...temp,merged])if(t)try{await dir.removeEntry(t.name);}catch(e){console.warn('[Hitomi merged temp cleanup]',e);}
        if(backup){try{await dir.removeEntry(backup.name);backup=null;}catch(e){console.warn('[Hitomi merged backup cleanup]',e);}}}
      if(!owned){await offerPhysicalRenameV1935(st,parent.name,plan.chapterLabels);return {ok:true,message:msg,representative:st.oldValue};}
-     // Source ZIP titles describe the actual selected series, even when each ZIP
-     // contains a generic 'images' folder or several existing chapter folders.
-     const displayLabels=[representative.display,...sources.map(x=>x.title)];
-     const physicalLabels=[parent.name,...local.map(x=>x.parent.name)];
-     const naming=window.ComicHitomiMergedNameV1935;
-     const sourceLabels=naming?.propose?.(parent.name,displayLabels,true)?displayLabels:physicalLabels;
-     let finalMsg=msg;
-     try{
-       const renamed=await offerPhysicalRenameV1935(st,parent.name,sourceLabels);
-       if(renamed)finalMsg+='\n파일명 변경 완료: '+renamed.newName;
-       else if(st.ownedRenameNoteV3521)finalMsg+='\n'+st.ownedRenameNoteV3521;
-     }catch(e){console.warn('[Owned merge post-commit rename]',e);finalMsg+='\n병합은 완료됐지만 파일명 변경 상태를 확인해 주세요: '+String(e?.message||e);}
+     const changes=st.mergeTitle3731?.changes||0;
+     const finalMsg=msg+(changes?'\n서브폴더 제목 '+changes+'개 변경':'')+
+       (renamed3731?'\n통합 파일명 · '+renamed3731.newName:'\n대표 파일명 유지 · '+parent.name);
      update(finalMsg);
      return {ok:true,message:finalMsg,representative:st.oldValue};
    }catch(e){
@@ -209978,22 +210441,20 @@ window.ComicHitomiMergedNameV1935=(()=>{'use strict';
  function splitLabelV3524(folder){
    return String(folder).replace(/^\d{4,6}[_ -]/u,'').trim();
  }
+ // Folder titles are authoritative, including side stories and bare chapter numbers.
+ const splitCreator3733=value=>/^\s*(\[[^\]]{1,160}\])/u.exec(value||'')?.[1]||'';
  function splitFilenameV3524(folder,representative,ids,occupied){
    const raw=splitLabelV3524(folder),legacy=/^ZZZZ_병합_/u.test(raw);
    let title=raw.replace(/^ZZZZ_병합_/u,'').trim();
    if(legacy&&/^\d{6,8}$/u.test(title))title='회차 '+title;
-   title=title.replace(/(?:\s*\(\d{6,8}\))+\s*$/u,'').trim();
-   const physical=physicalNameV3522(representative.value);
-   const series=window.ComicHitomiMergedNameV1935?.parse?.(physical,true)||window.ComicHitomiMergedNameV1935?.parse?.(representative.display,true);
-   if(series&&/^(?:제\s*)?\d{1,4}(?:\.\d+)?\s*(?:화|회|편|권|話|장|부)?$/u.test(title))title=series.root+' '+title;
-   // The merge planner strips creator labels from chapter folders. Restore the
-   // representative prefix for recognizable series only, not unrelated titles.
-   const prefix=/^\s*(\[[^\]]{1,160}\])\s*/u.exec(physical)?.[1]||/^\s*(\[[^\]]{1,160}\])\s*/u.exec(representative.display)?.[1]||'';
-   const chapter=window.ComicHitomiMergedNameV1935?.parse?.(title,true);
-   const norm=s=>String(s||'').normalize('NFKC').toLowerCase().replace(/[\p{P}\p{S}\s]+/gu,'');
-   const baseTitle=String(physical).replace(/^\s*\[[^\]]+\]\s*/u,'').replace(/\s*\(\d{6,8}\)\s*$/u,'');
-   if(prefix&&!/^\s*\[/u.test(title)&&((series&&chapter&&norm(series.root)===norm(chapter.root))||norm(baseTitle)===norm(title)))title=prefix+' '+title;
-   title=(title||'회차').replace(/[\\/:*?"<>|\x00-\x1f\x7f]/gu,' ').replace(/\s+/gu,' ').replace(/^[. ]+|[. ]+$/gu,'')||'회차';
+   // A single known ID is appended below, after reserving space for it.
+   if(ids.length===1)title=title.replace(/(?:\s*\(\d{6,8}\))+\s*$/u,'').trim();
+   title=title||'회차';
+   if(!splitCreator3733(title)){
+     const prefix=splitCreator3733(physicalNameV3522(representative.value))||splitCreator3733(representative.display);
+     if(prefix)title=prefix+' '+title;
+   }
+   title=title.replace(/[\\/:*?"<>|\x00-\x1f\x7f]/gu,' ').replace(/^[. ]+|[. ]+$/gu,'')||'회차';
    if(/^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)/iu.test(title))title='_'+title;
    const suffix=ids.length===1?' ('+ids[0]+')':'';
    for(let i=1;i<10000;i++){
@@ -219886,7 +220347,7 @@ function init(){
        const pressed=id==='ratingToggleWt'?!document.body.classList.contains('hide-ratings'):(source.getAttribute('aria-pressed')==='true'||source.getAttribute('aria-expanded')==='true'||source.getAttribute('aria-selected')==='true'||['active','on','selected','is-active','is-on'].some(c=>source.classList.contains(c)));
        const news=id==='viewerLatestVersionBtnWt'?messages:[];
        return {b,id,hidden,disabled,pressed,news:news.length>0,title:news.length?news.join(' / ')+' · 클릭하여 업데이트 확인':source.title||label,status:source.dataset.permissionState||source.dataset.imageFolderState||'',text:(id==='httpsBypassControlV1943'||id==='videoImageFolderConnectV953'||id==='viewerLatestVersionBtnWt'&&disabled)?source.textContent.trim():label};});
-     return {items,versionText:(build?.textContent||'버전 4.1(빌드'+(window.viewerCurrentHtmlBuildV789||3728)+')').replace(/\s*모드\s*:\s*$/,'').trim(),versionTitle:build?.title||''};
+     return {items,versionText:(build?.textContent||'버전 4.1(빌드'+(window.viewerCurrentHtmlBuildV789||3734)+')').replace(/\s*모드\s*:\s*$/,'').trim(),versionTitle:build?.title||''};
    });
    gearPhaseV3396('writeMenu',()=>{putPropV3396(version,'textContent',snapshot.versionText);putPropV3396(version,'title',snapshot.versionTitle);syncChoices();
      for(const v of snapshot.items){const {b}=v;putPropV3396(b,'hidden',v.hidden);if(v.hidden)continue;putPropV3396(b,'disabled',v.disabled);putPropV3396(b,'title',v.title);toggleV3396(b,'active',v.pressed);if(v.id==='ratingToggleWt')putAttrV3396(b,'aria-pressed',String(v.pressed));toggleV3396(b,'wvCommonNewV3279',v.news);putAttrV3396(b,'data-status',v.status);putPropV3396(b,'textContent',v.text);}
@@ -223570,7 +224031,7 @@ function coverSummary3634(r){
    blankToQueueStart:summarize(visibleWait),blankToLoad:summarize(afterVisible),srcToLoad:summarize(src),loadToPaintOpportunity:summarize(paint),
    longFrameRenderTail:summarize(render),longFrameStyleLayoutTail:summarize(tail)};
 }
-function report(){const r=trace||lastTrace;return r?{build:Number(window.viewerCurrentHtmlBuildV789)||3728,listModeAtStart:r.listModeAtStart,environment:r.env3634,worker:workerReport3638(r),scrollLayout:scrollLayout3639(r),coverTiming:coverSummary3634(r),durationMs:Math.round((r.end||now())-r.start),counts:r.counts,dropped:r.dropped,performance:phaseReportV3394(r),events:r.events,prepared:r.prepared3637??ready3637(),cache:{entries:cache.size,bytes,pending:pending.size,decoded:decoded.size,decodedBytes,decoding:decoding.size}}:null;}
+function report(){const r=trace||lastTrace;return r?{build:Number(window.viewerCurrentHtmlBuildV789)||3734,listModeAtStart:r.listModeAtStart,environment:r.env3634,worker:workerReport3638(r),scrollLayout:scrollLayout3639(r),coverTiming:coverSummary3634(r),durationMs:Math.round((r.end||now())-r.start),counts:r.counts,dropped:r.dropped,performance:phaseReportV3394(r),events:r.events,prepared:r.prepared3637??ready3637(),cache:{entries:cache.size,bytes,pending:pending.size,decoded:decoded.size,decodedBytes,decoding:decoding.size}}:null;}
 function wire(){const $=id=>document.getElementById('comicCoverDiag'+id+'V3392');if(!$('Start'))return;const enabled=()=>window.WebViewerLegacyDevSitesV2030?.enabled?.()===true;
  const flags3634=Array.from(document.querySelectorAll('#coverCompare3634 input'));
  const show=()=>{const out=$('Output');out.value=JSON.stringify(report(),null,2);out.style.display='block';return out;};
@@ -224651,7 +225112,7 @@ html[data-wv-base-theme-v3290="white"] #wvOwnedMergeDialogV3518 label{border-col
    try{
      const preview=await engine.prepare(value);
      const list=el('div');list.className='wvOwnedMergeRowsV3518';
-     const info=el('p','분리할 회차를 선택하세요. ZIP은 원래 합본과 같은 폴더에 저장됩니다. 제목·ID가 확인되는 범위에서 파일명을 복원합니다.');
+     const info=el('p','분리할 회차를 선택하세요. 서브폴더명 앞에 [작가·그룹]이 없으면 합본의 작가·그룹명을 붙입니다. ZIP은 합본과 같은 폴더에 저장됩니다.');
      const selected=new Set(preview.chapters.map(c=>c.folder)),checks=[];
      const all=button('전체 해제',()=>{const check=selected.size!==preview.chapters.length;for(const [c,box] of checks){box.checked=check;if(check)selected.add(c.folder);else selected.delete(c.folder);}sync();});
      const start=button('선택 회차 분리',async()=>{
@@ -226206,7 +226667,7 @@ html[data-comic-poster-v3597] body #wtLayer[data-wv-ui-modern-v3320]:not([data-w
 <style id="posterInfo3600">
 #wtList .wvOverlay3600{contain:layout style paint;position:absolute;inset:0;box-sizing:border-box;z-index:2;pointer-events:none;display:flex;flex-direction:column;justify-content:center;align-items:stretch;gap:6px;text-align:center;overflow:hidden;padding:30px 7px 12px;border-radius:8px;background:linear-gradient(#080d1b66,#080d1bbd 40%,#080d1bc9);color:white;font:500 13px/1.35 WebViewerNotoCJK,sans-serif;text-shadow:0 1px 3px #000}
 #wtList .wvOverlay3600>*{flex:none;min-width:0}
-#wtList .wvOverlay3600 strong{font-size:14px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+#wtList .wvOverlay3600 strong{font:700 14px/1.3 WebViewerNotoCJK,sans-serif;letter-spacing:normal;white-space:pre;overflow:hidden}
 #wtList .wvOverlay3600 button{display:block;pointer-events:auto;min-width:0;max-width:100%;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:var(--wv-tree-pointer,pointer);color:white;border:0;border-radius:12px;padding:0 7px;margin:0;height:22px;font:600 12px/22px WebViewerNotoCJK,sans-serif;background:#335fc7;box-shadow:none}
 #wtList .wvOverlay3600 .names:empty{display:none}
 #wtList .wvOverlay3600 .names button{background:transparent;margin:auto;text-shadow:0 1px 3px #000;height:19px;line-height:19px}
@@ -226220,7 +226681,7 @@ html[data-comic-poster-v3597] body #wtLayer[data-wv-ui-modern-v3320]:not([data-w
 #wtList .wvOverlay3600 button:not(:focus-visible){outline:none!important}
 #wtList .wvOverlay3600 button:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
 #wtList .wvOverlay3600.small3600{gap:3px;padding:22px 4px 5px}
-#wtList .wvOverlay3600.small3600 strong{-webkit-line-clamp:1;font-size:12px}
+#wtList .wvOverlay3600.small3600 strong{font-size:12px}
 #wtList .wvOverlay3600.small3600 .end3600{padding:0 16px}
 #wtList .wvOverlay3600.small3600 .end3600 button{padding:0 4px;height:22px;font-size:11px}
 #wtList .wvOverlay3600.tiny3600 .names{display:none}
@@ -226829,7 +227290,7 @@ visibility3618?.disconnect();closeProbes3618();   if(first==null)step('종료');
   const section=(key,title)=>sections[key].length?[title,...sections[key],...(skipped[key]?['생략 '+skipped[key]+'건']:[])]:[];
   const repeated=[...reads].filter(([,n])=>n>1).map(([p,n])=>(p>0?p+'p':'미확인')+' '+n+'회');
   const elapsed3617=x=>x==null?'미수집':ms(x-origin);
-  const lines=['[만화 뷰어 실행 진단 3728] #'+id+' · '+kind+(count?' · '+count+'장':'')+' · '+mode,
+  const lines=['[만화 뷰어 실행 진단 3734] #'+id+' · '+kind+(count?' · '+count+'장':'')+' · '+mode,
    from+' → '+(first!=null?'첫 화면 추정 '+ms(first-origin):'중단 '+ms(end-origin))+' · '+reason,
 ...(localUI3615&&first!=null&&!choices3615.some(Boolean)&&from==='클릭'?['전체 해제 100ms 목표 (다음 갱신 기준) · '+(first-origin<=100?'달성':ms(first-origin-100)+' 초과')]:[]),    ...uiReport3615(),
    '표시 시점 · 이미지 로드 '+elapsed3617(loaded3617)+' · 브라우저 렌더 '+elapsed3617(rendered3617)+' · 첫 가시 확인 '+elapsed3617(eligible)+' · 다음 갱신 '+elapsed3617(first),
