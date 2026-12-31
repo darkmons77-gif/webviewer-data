@@ -5040,6 +5040,153 @@ html[data-wv-base-theme-v3290="white"] #wvActualRootDialogV3446{background:#fff;
 })();
 
 </script>
+<script id="wvConnectedFolders3745">
+(()=>{
+ 'use strict';
+ // A projection for interactive views only. Never replace the persisted catalog
+ // with the subset returned here, even when no root can be reached.
+ const modes=['comic','video'],states={};
+ const key=m=>'wv_connected_folders_only_3745_'+m;
+ const read=m=>{try{return localStorage.getItem(key(m))==='1';}catch{return false;}};
+ for(const m of modes)states[m]={on:read(m),roots:new Set(),ready:false,busy:false,epoch:0,revision:0,
+   cache:new WeakMap(),timer:0,message:'',adapter:null};
+ const clean=v=>String(v||'').normalize('NFKC').trim().replace(/\\/g,'/').replace(/^\/+|\/+$/g,'').toLowerCase();
+ function rootKey(m,rec){return m==='comic'?String(rec?.id||''):clean(rec?.name||rec?.handle?.name);}
+ function visible(m,row){
+   const s=states[m];if(!s.on)return true;
+   if(m==='comic'){
+     const match=/^(?:zipcomic|fsdir):@([^/]+)\//i.exec(String(row?.value||''));
+     return !match||s.roots.has(match[1]);
+   }
+   const id=String(row?.id||'');
+   if(row?.sourceType==='file'||/^file:/i.test(id))return true;
+   const match=/^folder:([^/\\]+)/i.exec(id);
+   if(!match&&row?.sourceType!=='folder'&&!(row?.rootName&&row?.relPath))return true;
+   return s.roots.has(clean(row?.rootName||match?.[1]));
+ }
+ function view(m,rows){
+   const s=states[m];
+   if(!s.on||!Array.isArray(rows))return rows;
+   const cached=s.cache.get(rows);
+   if(cached&&cached.length===rows.length)return cached.items;
+   const items=rows.filter(r=>visible(m,r));
+   s.cache.set(rows,{length:rows.length,items});
+   return items;
+ }
+ // Permission can outlive a disconnected drive. Read one directory entry
+ // (including a successful empty result) without scanning the subtree.
+ async function probe(handle){
+   if(!handle)return 'missing';
+   let timer;
+   try{
+     return await Promise.race([new Promise(resolve=>{timer=setTimeout(()=>resolve('slow'),6000);}),
+       (async()=>{
+         if(handle.queryPermission&&await handle.queryPermission({mode:'read'})!=='granted')return 'permission';
+         const it=handle.entries();
+         try{await it.next();return 'ready';}finally{try{await it.return?.();}catch{}}
+       })()]);
+   }catch(e){return e?.name==='NotAllowedError'?'permission':'missing';}
+   finally{clearTimeout(timer);}
+ }
+ function sync(m){
+   const s=states[m];
+   for(const box of document.querySelectorAll('[data-connected3745="'+m+'"]')){
+     for(const b of box.querySelectorAll('[data-only3745]')){
+       const on=s.on===(b.dataset.only3745==='1');
+       b.setAttribute('aria-pressed',String(on));b.classList.toggle('active',on);
+     }
+     const re=box.querySelector('[data-recheck3745]');
+     re.hidden=!s.on;re.disabled=s.busy;
+     const status=box.querySelector('[role="status"]');
+     status.textContent=s.busy?'폴더 연결 확인 중…':s.message;
+     status.hidden=!status.textContent;
+   }
+ }
+ function changed(m){
+   const s=states[m];s.revision++;s.cache=new WeakMap();
+   try{s.adapter?.paint();}catch(e){console.warn('[folder view]',m,e);}
+   sync(m);
+ }
+ async function check(m,force=false){
+   const s=states[m];clearTimeout(s.timer);
+   if(!s.on||!s.adapter)return;
+   const epoch=++s.epoch;s.busy=true;sync(m);
+   let rows;
+   try{rows=await s.adapter.load(force);if(!Array.isArray(rows))throw Error('folder list unavailable');}
+   catch(e){
+     if(epoch!==s.epoch)return;
+     s.busy=false;s.message='폴더 목록을 읽지 못했어요. 다시 확인해 주세요.';
+     if(!s.ready){s.ready=true;changed(m);}else sync(m);
+     return;
+   }
+   if(epoch!==s.epoch)return;
+   const results=await Promise.all(rows.map(async rec=>[rootKey(m,rec),await probe(rec?.handle)]));
+   if(epoch!==s.epoch)return;
+   const found=new Set(),all=new Set();let denied=0,slow=0;
+   for(const [id,state] of results){
+     if(!id)continue;all.add(id);
+     if(state==='ready')found.add(id);
+     if(state==='permission')denied++;
+     if(state==='slow')slow++;
+   }
+   const repaint=!s.ready||s.roots.size!==found.size||[...found].some(id=>!s.roots.has(id));
+   s.roots=found;s.ready=true;s.busy=false;
+   s.message='연결 '+found.size+' / '+all.size+'개'+(denied?' · 권한 확인 '+denied+'개 (P)':'')+(slow?' · 응답 지연 '+slow+'개':'');
+   if(repaint)changed(m);else sync(m);
+ }
+ function schedule(m){
+   const s=states[m];if(!s?.on||!s.adapter)return;
+   clearTimeout(s.timer);s.timer=setTimeout(()=>void check(m),120);
+ }
+ function set(m,on,save=true){
+   const s=states[m];if(on===s.on)return;
+   if(save)try{localStorage.setItem(key(m),on?'1':'0');}catch{ s.message='설정을 저장하지 못했어요.';sync(m);return;}
+   clearTimeout(s.timer);s.epoch++;s.busy=false;s.on=on;s.message='';s.ready=false;s.roots=new Set();
+   if(on)void check(m,true);else changed(m);
+ }
+ function create(m){
+   const video=m==='video',box=document.createElement('section');
+   box.className=video?'videoBasicScrollBoxV2019':'comicRightRailSectionV1366';
+   box.dataset.connected3745=m;
+   const title=document.createElement('div');
+   title.className=video?'videoBasicScrollTitleV2019':'comicRightRailSectionHeadV1366';
+   title.textContent='현재 연결된 폴더만 표시';title.style.whiteSpace='normal';
+   const group=document.createElement('div');
+   group.className=(video?'videoBasicScrollChoicesV2019':'comicRightRailGridV1366')+' wvPosterFolderChoicesV3431';
+   group.setAttribute('role','group');group.setAttribute('aria-label',title.textContent);
+   function button(text,click){
+     const b=document.createElement('button');b.type='button';b.textContent=text;
+     b.className=video?'videoBasicScrollBtnV2019':'comicRightRailProxyV1366';
+     b.onclick=e=>{e.stopPropagation();click();};group.append(b);return b;
+   }
+   for(const [label,on] of [['켜기',true],['끄기',false]]){
+     const b=button(label,()=>set(m,on));b.dataset.only3745=on?'1':'0';
+     b.title=on?'연결할 수 없는 폴더의 작품을 숨깁니다. 등록 정보와 기록은 유지됩니다.':'등록된 전체 작품을 표시합니다.';
+   }
+   const re=button('연결 다시 확인',()=>check(m,true));re.dataset.recheck3745='';re.style.gridColumn='1 / -1';
+   re.title='폴더 연결만 다시 확인합니다. 파일 목록은 재스캔하지 않습니다.';
+   const status=document.createElement('div');status.setAttribute('role','status');
+   status.style.cssText='font-size:12px;line-height:1.45;text-align:center;white-space:normal;overflow-wrap:anywhere;margin-top:4px';
+   box.append(title,group,status);queueMicrotask(()=>sync(m));return box;
+ }
+ window.WVConnected3745={create,view,visible,check,schedule,set,probe,
+   active:m=>states[m].on,revision:m=>states[m].revision,
+   pending:m=>states[m].on&&!states[m].ready,
+   root:(m,rec)=>!states[m].on||states[m].roots.has(rootKey(m,rec)),
+   bind:(m,adapter)=>{states[m].adapter=adapter;},
+   invalidate:m=>{states[m].cache=new WeakMap();}};
+ for(const event of ['fs:list:changed','fs:roots:restored-v1010'])document.addEventListener(event,()=>schedule('comic'));
+ for(const event of ['video-folder-permissions-restored-v998','video-autoshare-permissions-updated-v1119'])
+   window.addEventListener(event,()=>{for(const m of modes)if(states[m].ready||states[m].busy)schedule(m);});
+ window.addEventListener('storage',e=>{for(const m of modes)if(e.key===null||e.key===key(m))set(m,read(m),false);});
+})();
+</script>
+<style>
+[data-connected3745] [hidden]{display:none!important}
+[data-connected3745] button[aria-pressed=true]{box-shadow:inset 0 0 0 2px currentColor;font-weight:700}
+[data-connected3745] [data-recheck3745]{width:100%;white-space:normal}
+</style>
+
 <script id="wvFolderDisplayScriptV3431">
 (()=>{'use strict';
  const keys={comic:'wv_comic_poster_folder_visible_v3431',video:'wv_video_poster_folder_visible_v3431'};
@@ -5075,7 +5222,7 @@ html[data-wv-base-theme-v3290="white"] #wvActualRootDialogV3446{background:#fff;
  }
  window.WvPosterFolderDisplayV3431={get,set,create,sync};
  for(const m of Object.keys(keys))sync(m);
- document.addEventListener('DOMContentLoaded',()=>{const col=document.querySelector('#videoRandomStylePanel .videoRandomStylePrimaryColumn');if(col&&!document.getElementById('wvPosterFolderChoiceV3431-video'))col.prepend(create('video'));for(const m of Object.keys(keys))sync(m);});
+ document.addEventListener('DOMContentLoaded',()=>{const col=document.querySelector('#videoRandomStylePanel .videoRandomStylePrimaryColumn');if(col&&!document.getElementById('wvPosterFolderChoiceV3431-video'))col.prepend(create('video'),window.WVConnected3745.create('video'));for(const m of Object.keys(keys))sync(m);});
  window.addEventListener('storage',e=>{for(const m of Object.keys(keys))if(e.key===keys[m]||e.key===null)sync(m);});
 })();
 </script>
@@ -6853,7 +7000,7 @@ html[data-wv-base-theme-v3290="white"] #wvActualRootDialogV3446{background:#fff;
   <span>배우 JSON DB:</span>
   <button class="zoomBtn" id="videoJavbusDbImportBtn" type="button" title="javbus_actors.json을 선택해서 기존 JavBus 배우DB를 완전히 교체">JavBus DB</button>
   <button class="zoomBtn" id="videoAvdbsDbImportBtn" type="button" title="avdbs_actors_idx.json을 선택해서 기존 AVDBS 배우DB를 완전히 교체 · 등록 후 외부 기본 데이터는 사용하지 않음">AVDBS DB</button>
-  <button class="zoomBtn" id="videoAvwikidbDbImportBtn" type="button" title="GitHub AVWikiDB 배우DB가 자동 동기화됩니다. 필요하면 로컬 avwikidb_actors.json을 직접 선택해 수동 교체할 수도 있습니다.">AVWikiDB</button>
+  <button class="zoomBtn" id="videoAvwikidbDbImportBtn" type="button" title="GitHub에서 설치한 배우 DB는 자동으로 업데이트됩니다. 필요하면 로컬 avwikidb_actors.json을 직접 선택해 수동 교체할 수도 있습니다.">AVWikiDB</button>
   <button class="zoomBtn" id="videoActressDbDeleteBtn" type="button" title="등록한 외부 배우 JSON DB를 종류별로 삭제합니다. AVDBS를 삭제하면 HTML 내부 INLINE 데이터로 자동 복귀합니다.">DB삭제</button>
   <button class="zoomBtn" id="videoActressDbViewBtn" type="button" title="IndexedDB에 실제 저장된 배우 DB, AVWikiDB 작품DB, 포스터 실패 캐시, 영상/만화 데이터와 각종 캐시 내용을 직접 확인">IDB 보기</button>
   <span id="videoActressDbImportStatus" style="margin-left:4px; color:#aaa; white-space:nowrap;">JavBus - / AVDBS - / AVWikiDB -</span>
@@ -7970,6 +8117,7 @@ html[data-wv-base-theme-v3290="white"] #wvActualRootDialogV3446{background:#fff;
     addCard(grids.video, directNode('videoPreviewSubtitleBox'), '미리보기 자막');
 
     // v347: v346에서 HTML에는 추가됐지만 옵션 카드 재배치 목록에서 빠졌던 항목
+    addCard(grids.video, directNode('videoGithubDbSyncBox'), '영상 데이터베이스', true);
     addCard(grids.video, directNode('videoWorkDbImportBox'), '작품 JSON DB', true);
     addCard(grids.video, directNode('videoDmmPosterWorkIndexBox'), 'DMM 포스터 · 작품인덱스', true);
     // v500: 작품 제목 번역은 스타일창의 파일/일/한으로 통합. 옵션 카드 없음.
@@ -11675,7 +11823,7 @@ const ComicDuplicatesV3449=(()=>{
     return {ids,rank,membersById,entryById,groups:groups.size,comparisons,ms:performance.now()-start};
   }
   // v3450: use the same projected work list as ordinary comics, including manual whole-folder bundles.
-  function projected(){const raw=wtGetEntriesCached(false);return window.ComicZipChaptersV1177?.project(raw)||raw;}
+  function projected(){const raw=window.WVConnected3745.view('comic',wtGetEntriesCached(false));return window.ComicZipChaptersV1177?.project(raw)||raw;}
   function valid(entries=projected()){return cache&&cache.generation===_webtoonListGeneration&&cache.entries===entries;}
   function get(){const entries=projected();if(valid(entries))return cache;cache={...scan(entries),entries,generation:_webtoonListGeneration};return cache;}
   function count(){if(!_webtoonListLoaded)return null;if(valid())return cache.ids.size;if(!scheduled){scheduled=true;const run=()=>{scheduled=false;if(!_webtoonListLoaded)return;get();window.WVModernLibraryV3325?.schedule();};if(typeof requestIdleCallback==='function')requestIdleCallback(window.__wvTimer3617(run,"requestIdleCallback run",10279),{timeout:1500});else setTimeout(window.__wvTimer3617(run,"setTimeout run",10279),100);}return null;}
@@ -21066,7 +21214,7 @@ function updateVideoTotalSizeUI(list, projectionListV1313=null){
 function comicWholeBundleCountV3433(){
   const api=window.ComicZipChaptersV1177;
   if(!api?.project)return 0;
-  const raw=loadWebtoonListEntries();
+  const raw=window.WVConnected3745.view('comic',loadWebtoonListEntries());
   if(!Array.isArray(raw))return 0;
   const projected=api.project(raw);
   return Array.isArray(projected)?Math.max(0,raw.length-projected.length):0;
@@ -27139,7 +27287,7 @@ function renderWebtoonListCoreV2544(forceV1314=false,autoV2544=null) {const __wv
   // 폴더 레일은 파일 구조를 탐색하는 보기이므로 모든 개별 ZIP 회차를 보여 준다.
   // 캐시(query v1000)는 배열 identity로 재계산되며 묶음 설정/원본 작품 ID는 불변이다.
   const entriesStartV1951 = window.WebViewerStartupRenderBreakdownV1951?.active ? performance.now() : 0;
-  const rawEntriesV1178 = loadWebtoonListEntries();
+  const rawEntriesV1178 = window.WVConnected3745.view('comic',loadWebtoonListEntries());
   if(entriesStartV1951)window.WebViewerStartupRenderBreakdownV1951.entriesMs =
     Math.round(performance.now()-entriesStartV1951);
   let fullList = (comicCreatorRailModeV1022 === 'folder')
@@ -27179,6 +27327,7 @@ function renderWebtoonListCoreV2544(forceV1314=false,autoV2544=null) {const __wv
     tip.style.opacity = '.8';
     tip.style.fontSize = 'var(--ui-fs)';
     tip.textContent = comicCreatorRailModeV1022==='folder'?'왼쪽 회차 목록에서 작품 제목을 선택하세요. 내부 회차는 ZIP을 한 번 열거나 ↻ 재스캔하면 인식됩니다.':'목록이 비어 있습니다. [수정]을 눌러 제목을 추가하세요.';
+    if(window.WVConnected3745.active('comic')&&!rawEntriesV1178.length&&loadWebtoonListEntries().length)tip.textContent=window.WVConnected3745.pending('comic')?'폴더 연결 확인 중…':'표시할 수 있는 폴더가 없습니다. 외장하드와 폴더 권한을 확인한 뒤 ‘연결 다시 확인’을 눌러 주세요.';
     box.appendChild(tip);
     wtListCache = [];
     wtListRenderedCount = 0;
@@ -30965,6 +31114,7 @@ async function registerComicRootV978(handle, authorFoldersOptionV1171 = null){
       if (typeof authorFoldersOptionV1171 === 'boolean') r.authorFoldersV1171=authorFoldersOptionV1171;
       await idbPutComic(COMIC_FS_LIST_KEY,roots);
       __comicFsRootRecordsCache=roots.slice();
+  window.WVConnected3745.schedule('comic');
       if (typeof authorFoldersOptionV1171 === 'boolean') setComicAuthorRootModeV1171(r.id,authorFoldersOptionV1171);
       return {root:r, duplicate:true};
     }
@@ -30973,6 +31123,7 @@ async function registerComicRootV978(handle, authorFoldersOptionV1171 = null){
   if (typeof authorFoldersOptionV1171 === 'boolean') r.authorFoldersV1171=authorFoldersOptionV1171;
   roots.push(r);await idbPutComic(COMIC_FS_LIST_KEY,roots);
   __comicFsRootRecordsCache=roots.slice();
+  window.WVConnected3745.schedule('comic');
   if (typeof authorFoldersOptionV1171 === 'boolean') setComicAuthorRootModeV1171(r.id,authorFoldersOptionV1171);
   return {root:r,duplicate:false,sameNameElsewhere:roots.some(x=>x!==r&&x.name===r.name)};
 }
@@ -37268,7 +37419,7 @@ const comicRecentBadgeStatsV2591={updates:0,unchanged:0};
 function syncComicRecentBadgeV2591(button){
   const b=button||document.querySelector('#wtGroupBar .wtGroupBtn[data-group="__recent_v1090__"]');
   if(!b)return;
-  const local=window.ComicRecentV1090?.latest().length||0;
+  const local=window.ComicRecentV1090?.latest().filter(value=>window.WVConnected3745.visible('comic',{value})).length||0;
   const api=window.ComicExternalReadProgressV1612;
   const external=api?.getRecentCountV2591?.();
   const label=`최근 (${local+(external??0)})`;
@@ -37535,7 +37686,7 @@ function buildWtGroupButtons() {const __wvClock3614=window.ReaderStartup3612?.en
   const bar = document.getElementById('wtGroupBar');
   if (!bar) return;
 
-  const entries = wtGetEntriesCached(false);
+  const entries = window.WVConnected3745.view('comic',wtGetEntriesCached(false));
   const counts = new Map(); // group -> count
   const localGroupKeysV1091 = new Set(); // 1회 순회로 로컬 이미지폴더 그룹 수집
 
@@ -37551,7 +37702,7 @@ function buildWtGroupButtons() {const __wvClock3614=window.ReaderStartup3612?.en
   // v281: IDB 비동기 로딩 전에 저장돼 있던 예전 그룹 필터가
   // 현재 목록에 없으면 숨은 필터가 되어 검색 결과까지 막는다. 자동으로 전체로 복구.
   let folderSelectionResetV1077 = false;
-  if (wtGroupFilter && wtGroupFilter!==COMIC_DUP_GROUP_V3449 && !counts.has(wtGroupFilter)) {
+  if (!window.WVConnected3745.pending('comic') && wtGroupFilter && wtGroupFilter!==COMIC_DUP_GROUP_V3449 && !counts.has(wtGroupFilter)) {
     setWtGroupFilter('');
     clearComicFolderRailSelectionsV1077();
     folderSelectionResetV1077 = true;
@@ -37597,7 +37748,7 @@ function buildWtGroupButtons() {const __wvClock3614=window.ReaderStartup3612?.en
   const missingBtnV1092=document.createElement('button');
   missingBtnV1092.type='button';missingBtnV1092.className='zoomBtn wtGroupBtn';
   missingBtnV1092.dataset.group='__missing_v1092__';
-  missingBtnV1092.textContent='미연결 ('+(window.ComicMissingV1092?.values().length||0)+')';
+  missingBtnV1092.textContent='미연결 ('+(window.ComicMissingV1092?.values().filter(value=>window.WVConnected3745.visible('comic',{value})).length||0)+')';
   missingBtnV1092.title='마지막 접근 가능한 재스캔에서 발견되지 않은 로컬 작품 · 삭제 확정 아님, 자동 삭제 없음';
   missingBtnV1092.classList.toggle('active',wtMissingOnlyV1092);
   missingBtnV1092.addEventListener('click',()=>{
@@ -37614,6 +37765,7 @@ function buildWtGroupButtons() {const __wvClock3614=window.ReaderStartup3612?.en
   // v1172: 등록된 0차 루트에 아직 작품이 없어도 D 모드에서 해제 가능하도록 표시한다.
   const rootCacheV1172=Array.isArray(__comicFsRootRecordsCache)?__comicFsRootRecordsCache:[];
   for(const root of rootCacheV1172){
+    if(!window.WVConnected3745.root('comic',root))continue;
     if(!root?.id || !root.handle)continue;
     const g='zipcomic:@'+root.id;
     // ZIP 경로가 없고 이미지폴더 작품만 있으면 기존 이름 기반 분류를 재사용한다.
@@ -37792,6 +37944,7 @@ document.addEventListener('DOMContentLoaded', () => {
   Promise.resolve().then(()=>readComicRootsStartupV2617()).then(roots=>{
     if(!Array.isArray(__comicFsRootRecordsCache)||!__comicFsRootRecordsCache.length)
       __comicFsRootRecordsCache=roots;
+  window.WVConnected3745.schedule('comic');
     rootsDone(true);
   }).catch(e=>{console.warn('[comic folder scan v1091] root read',e);rootsDone(false);});
 }, {once:true});
@@ -38885,7 +39038,7 @@ console.log('[LB author] author normalized', {
 });
 
     // 🔹 전체 엔트리
-    const ents = wtGetEntriesCached();
+    const ents = window.WVConnected3745.view('comic',wtGetEntriesCached());
     console.log('[LB author] total entries', ents?.length);
 
 const same = ents.filter(e => {
@@ -40152,7 +40305,7 @@ window.addEventListener('webtoonlist:changed', invalidateComicRailCacheV999);
 // v1077: 대량 만화 재스캔 없이 전체/폴더별 작가·그룹·태그를 전환한다.
 function getComicRailIndexV999() {
   const entries = (typeof wtGetEntriesCached === 'function')
-    ? (wtGetEntriesCached(false) || []) : [];
+    ? (window.WVConnected3745.view('comic',wtGetEntriesCached(false)) || []) : [];
   const cache = comicRailStateV1286();
   // v2613: one lazy collator per index call, not one locale options lookup per comparison.
   let collatorV2613 = null;
@@ -40603,7 +40756,7 @@ function comicGetFirstFolderInfoV1132(value){
 }
 function getComicFirstFolderIndexV1132(){
   const c=comicFirstFolderStateV1286();
-  const entries=typeof wtGetEntriesCached==='function'?(wtGetEntriesCached(false)||[]):[];
+  const entries=typeof wtGetEntriesCached==='function'?(window.WVConnected3745.view('comic',wtGetEntriesCached(false))||[]):[];
   if(!c.dirty&&c.entries===entries)return c;
   const byRoot=new Map(),all=new Map();
   for(const item of entries){
@@ -40730,7 +40883,7 @@ function comicBundleStateV1286(){
 const comicSelectedBundlesV1198=new Set();
 function getComicBundleIndexV1198(){
   const idx=comicBundleStateV1286();
-  const raw=typeof wtGetEntriesCached==='function'?(wtGetEntriesCached(false)||[]):[];
+  const raw=typeof wtGetEntriesCached==='function'?(window.WVConnected3745.view('comic',wtGetEntriesCached(false))||[]):[];
   const api=window.ComicZipChaptersV1177;
   const projected=api?.project?.(raw)||raw;
   if(idx.raw===raw&&idx.projected===projected)return idx;
@@ -54464,7 +54617,7 @@ function videoEntryMatchesFolderFilterV819(entry) {
 }
 
 function getVideoFolderFilterOptionsV819() {
-  const list = loadVideoList();
+  const list = window.WVConnected3745.view('video',loadVideoList());
   const counts = new Map();
 
   for (const entry of list) {
@@ -54480,6 +54633,7 @@ function getVideoFolderFilterOptionsV819() {
       ? _videoVideoRootHandleRecordsCache
       : [];
     for (const rec of roots) {
+      if(!window.WVConnected3745.root('video',rec))continue;
       const name = normalizeVideoFolderFilterNameV819(rec?.name || rec?.handle?.name);
       if (name && !counts.has(name)) counts.set(name, 0);
     }
@@ -54499,7 +54653,7 @@ function syncVideoFolderFilterUIV819() {
   const { total, folders } = getVideoFolderFilterOptionsV819();
   const available = new Set(folders.map(row => row.name));
 
-  if (videoFolderFilterNameV819 && !available.has(videoFolderFilterNameV819)) {
+  if (!window.WVConnected3745.pending('video') && videoFolderFilterNameV819 && !available.has(videoFolderFilterNameV819)) {
     videoFolderFilterNameV819 = '';
     applyVideoFolderSortPreferenceV819('');
   }
@@ -54643,6 +54797,7 @@ async function removeVideoRegisteredFolderV3249(folderName,button,fromFolderPopu
     for(let i=videoDurationQueue.length-1;i>=0;i--){const job=videoDurationQueue[i];if(videoEntryInRootV3249(job?.entry,name)){videoDurationQueue.splice(i,1);videoDurationPending.delete(String(job.entry.id||''));}}
     invalidateVideoFsHandleRecordCache();
     await preloadVideoFsHandleRecordsFromIndexedDb(true);
+    window.WVConnected3745.schedule('video');
     markVideoActressAliasDirty();invalidateVideoRamIndex('video-folder-unlink-v3249');
     if(videoFolderFilterNameV819===name){videoFolderFilterNameV819='';applyVideoFolderSortPreferenceV819('');resetVideoRandomSortRanks();}
     window.dispatchEvent(new CustomEvent('videolist:changed'));
@@ -58810,6 +58965,7 @@ let videoColsLayer = clampVideoCols(
     // also scheduled it after the first painted screen.
     void restoreDirectVideoHandlesFast();
     scheduleVideoBackgroundRestore();
+    window.WVConnected3745.schedule('video');
   }
   // v2022 (영상 최적화 2.0-3): 독립 영상 IDB는 병렬 로드하되, 폴더 핸들은
   // 영상 목록 기반의 옛 통합 폴더 판별을 위해 반드시 목록 완료 후 시작한다.
@@ -58859,6 +59015,7 @@ let videoColsLayer = clampVideoCols(
         run(5, preloadVideoActressAliasCacheFromIndexedDb)
       ]);
       videoBootDataReadyV1948=true;
+    window.WVConnected3745.schedule('video');
       report.state='done';
       report.ms=Math.round(performance.now()-begin);
     })().catch(e=>{
@@ -59122,7 +59279,7 @@ let videoColsLayer = clampVideoCols(
       return videoIndexSlotV1287.value;
     }
 
-    const list = loadVideoList();
+    const list = window.WVConnected3745.view('video',loadVideoList());
 
     const records = [];
     const byId = new Map();
@@ -59609,6 +59766,7 @@ let videoColsLayer = clampVideoCols(
   }
 
   function finishVideoListMutation(emitEvent = true) {
+    window.WVConnected3745.invalidate('video');
     videoDataRevisionV1322++;
     window.WVPortable3560?.scheduleCupLink();
     window.WVModernLibraryV3325?.refreshVideo();
@@ -65734,7 +65892,7 @@ async function syncVideoActressDbImportStatus() {
     if (avwikidbBtn) {
       avwikidbBtn.title = avwikidb
         ? `AVWikiDB 교체본 · 현재 ${Number(avwikidb.count || avwikidb.rows.length).toLocaleString()}명 · ${avwikidb.fileName || ''} · 미보유 배우 기본 DB`
-        : 'GitHub 자동 동기화 사용 · 필요하면 avwikidb_actors.json을 수동 선택해 IndexedDB에 저장';
+        : '옵션의 GitHub 동기화에서 설치 가능 · 필요하면 avwikidb_actors.json을 수동 선택해 IndexedDB에 저장';
     }
   } catch (error) {
     console.warn('[Actress JSON DB] 상태 확인 실패', error);
@@ -76636,7 +76794,7 @@ async function ensureVideoWritePermission(
 }
 async function scanVideoRoot(rootHandle, rootName, requestPermission = false, progressCb = null) {
   const ok = await ensureHandlePermission(rootHandle, requestPermission);
-  if (!ok) return [];
+  if (!ok) throw new DOMException('영상 폴더 읽기 권한이 없습니다.','NotAllowedError');
 
   /*
     기존 videolist를 id로 인덱싱.
@@ -78575,6 +78733,7 @@ function mergeRootVideos(rootName, found) {
         percent: 100
       }, true);
       mergeRootVideos(dir.name, videos);
+    window.WVConnected3745.schedule('video');
       try {
         if (typeof flushVideoListData === 'function') await flushVideoListData();
       } catch (_) {}
@@ -78872,18 +79031,28 @@ function mergeRootVideos(rootName, found) {
 
       for (const rec of roots) {
         if (!rec?.handle) continue;
-        if (!(await ensureHandlePermission(rec.handle, false))) continue;
+        try {
+          if(window.WVConnected3745.active('video')){
+            if(await window.WVConnected3745.probe(rec.handle)!=='ready')continue;
+          }else if (!(await ensureHandlePermission(rec.handle, false)))continue;
+          const found = await scanVideoRoot(rec.handle,rec.name,false);
+          if(window.__videoFolderRemoveRunningV3249)break;
+          mergeRootVideos(rec.name,found);
+        }catch(error){
+          console.warn('[영상 폴더 갱신 건너뜀]',rec.name,error);
+        }
 
-        const found = await scanVideoRoot(
-          rec.handle,
-          rec.name,
-          false
-        );
 
-        mergeRootVideos(
-          rec.name,
-          found
-        );
+
+
+
+
+
+
+
+
+
+
       }
 
       const direct = Array.isArray(_videoDirectHandleRecordsCache)
@@ -78946,6 +79115,7 @@ function mergeRootVideos(rootName, found) {
       endVideoListBatch({
         emitEvent: false
       });
+    window.WVConnected3745.schedule('video');
     }
   }
 
@@ -98458,7 +98628,7 @@ async function runVideoMetaDirectSearchV892() {
   videoDmmWorkSearchCriteria = criteria;
   videoDmmWorkSearchDisplayText = getVideoDmmWorkSearchScopedDisplayTextV820(criteria);
   videoDmmWorkSearchTotal = directOwnedOnlyV961
-    ? (typeof loadVideoList === 'function' ? loadVideoList().length : 0)
+    ? (typeof loadVideoList === 'function' ? window.WVConnected3745.view('video',loadVideoList()).length : 0)
     : (Number(meta.count) || 0);
   videoDmmWorkSearchToken += 1;
   videoDmmWorkSearchQuery = '';
@@ -98741,7 +98911,7 @@ function getVideoRangeViewItems() {
 
 
 function getVideoDmmWorkSearchRuntimeSignatureV820(criteria) {
-  return `${getVideoDmmWorkSearchCriteriaSignature(criteria)}::scope:${videoDmmOwnedOnlySearchV820 ? 'owned' : 'all'}`;
+  return `${getVideoDmmWorkSearchCriteriaSignature(criteria)}::scope:${videoDmmOwnedOnlySearchV820 ? 'owned' : 'all'}::${window.WVConnected3745.revision('video')}`;
 }
 
 function getVideoDmmWorkSearchScopedDisplayTextV820(criteria) {
@@ -99603,7 +99773,7 @@ async function startVideoDmmWorkSearchFromRangePanel(options = {}) {
 
   videoRememberGroupedReturnV1380(); // v1380: direct grouped-list → meta search
   videoDmmOwnedOnlySearchV820 = ownedOnlyV820;
-  const ownedListCountV820 = typeof loadVideoList === 'function' ? loadVideoList().length : 0;
+  const ownedListCountV820 = typeof loadVideoList === 'function' ? window.WVConnected3745.view('video',loadVideoList()).length : 0;
   videoDmmWorkSearchTotal = ownedOnlyV820
     ? ownedListCountV820
     : (Number(meta.count) || 0);
@@ -100335,7 +100505,7 @@ function makeVideoMissingPosterCandidatesForItem(item) {
 
 function getOwnedVideoWorkIdSetV693() {
   const result = new Set();
-  const list = typeof loadVideoList === 'function' ? loadVideoList() : [];
+  const list = typeof loadVideoList === 'function' ? window.WVConnected3745.view('video',loadVideoList()) : [];
   for (const entry of (Array.isArray(list) ? list : [])) {
     try {
       const match = getVideoWorkMatchForEntryV693(entry);
@@ -101074,7 +101244,7 @@ async function runVideoDmmWorkSearch(criteria = videoDmmWorkSearchCriteria) {
       }
       if (myToken !== videoDmmWorkSearchToken) return [];
 
-      const ownedEntries = typeof loadVideoList === 'function' ? loadVideoList() : [];
+      const ownedEntries = typeof loadVideoList === 'function' ? window.WVConnected3745.view('video',loadVideoList()) : [];
       videoDmmWorkSearchTotal = Array.isArray(ownedEntries) ? ownedEntries.length : 0;
       const ownedKeysV820 = getOwnedVideoCodeKeySet();
       const ownedIdsV820 = getOwnedVideoWorkIdSetV693();
@@ -103595,14 +103765,14 @@ function appendVideoMissingCards(items, box) {
 function getVideoOwnedEntryForMetaItem(item) {
   if (!item?.owned) return null;
 
-  if (item?.ownedEntry && typeof item.ownedEntry === 'object') {
+  if (item?.ownedEntry && typeof item.ownedEntry === 'object' && window.WVConnected3745.visible('video',item.ownedEntry)) {
     return item.ownedEntry;
   }
 
   // v693: 보안코드 유/무 품번이 서로 달라도 확정 workId가 같으면 같은 보유 영상이다.
   const targetWorkId = String(item?.workId || item?.dmmWork?.id || '').trim();
   if (targetWorkId) {
-    const list = typeof loadVideoList === 'function' ? loadVideoList() : [];
+    const list = typeof loadVideoList === 'function' ? window.WVConnected3745.view('video',loadVideoList()) : [];
     for (const entry of (Array.isArray(list) ? list : [])) {
       try {
         const row = getVideoWorkRecordForEntry(entry);
@@ -117098,6 +117268,7 @@ try { syncVideoSortUI(); } catch (_) {}
                           : '검색 또는 여배우 필터 결과가 없습니다.'
           )
         : '등록된 동영상이 없습니다. [폴더추가] 버튼으로 추가하세요.';
+      if(window.WVConnected3745.active('video')&&!getVideoRamIndex().records.length&&loadVideoList().length)empty.textContent=window.WVConnected3745.pending('video')?'폴더 연결 확인 중…':'표시할 수 있는 폴더가 없습니다. 외장하드와 폴더 권한을 확인한 뒤 ‘연결 다시 확인’을 눌러 주세요.';
       box.appendChild(empty);
       if (typeof updateWtCountUI === 'function') updateWtCountUI();
       ensureVideoLoadMoreButton();
@@ -118535,6 +118706,7 @@ function v1088VideoStateSig() {
     : [];
   return JSON.stringify([
     videoListRenderGeneration, videoDataRevisionV1322, videoWorkRuntimeRevisionV1322,
+    window.WVConnected3745.revision('video'),
     videoSortMode, videoSortReverse, videoPosterViewMode, videoActressPosterWallOn,
     videoSel, String(wtFilterText || ''), window.wtTagMultiMode || 'AND',
     videoBookmarkOnly, videoNoCodeOnly, videoNoActressOnly,
@@ -118791,6 +118963,7 @@ function v997ComicStateSig() {
   const rating = (typeof wtRatingFilter !== 'undefined' && wtRatingFilter)
     ? String(wtRatingFilter.kind || '') + ':' + String(wtRatingFilter.value || 0) : '';
   return JSON.stringify([
+    window.WVConnected3745.revision('comic'),
     _webtoonListGeneration, _webtoonListLoaded, wtFilterText, wtGroupFilter,
     wtViewMode, wtSortMode, wtSortDesc, wtThumbCols, wtColsNormal, wtColsLayer,
     wtThumbRatio, wtRatioNormal, wtRatioLayer, rating,window.ComicSortFiltersV2234?.key()||'',
@@ -118990,6 +119163,7 @@ function setContentMode(mode,fromTabV3459=false) {
   }
 
   contentMode = nextContentMode;
+  if(previousContentMode!==contentMode && (contentMode==='comic'||contentMode==='video'))window.WVConnected3745.schedule(contentMode);
   if(contentMode==='video')ensureVideoViewUiV2589();
   window.WebViewerTopHeaderLabelsV2000?.render?.(); // v2000: text-only header update
 
@@ -137911,6 +138085,39 @@ syncVideoPlaybackControls();
     } catch (_) { return null; }
   }
 
+  window.WVConnected3745.bind('comic',{
+    load:()=>readComicRootsStartupV2617(),
+    paint(){
+      window.WVModernLibraryV3325?.invalidate('favorites');
+      invalidateComicListQueryV1000();
+      invalidateComicRailCacheV999();
+      invalidateComicRailStructureV1318();
+      buildWtGroupButtons();
+      if(contentMode==='comic'){
+        renderWtTagRail();
+        if(!window.ComicUnifiedLibraryV1610?.refreshConnected3745?.())renderWebtoonList(true);
+      }
+    }
+  });
+  window.WVConnected3745.bind('video',{
+    load:async force=>(await preloadVideoFsHandleRecordsFromIndexedDb(force)).roots,
+    paint(){
+      invalidateVideoRamIndex('connected-folders');
+      invalidateVideoQueryResultsV1324('connected-folders');
+      videoDomDropViewsV1330();
+      videoDropGroupedReturnV1380();
+      invalidateVideoActressRailDataV1336();
+      invalidateVideoRailSavedV1317();
+      videoRecentRevisionV3227++;
+      window.VideoLibraryBridgeV3356?.invalidate?.();
+      syncVideoFolderFilterUIV819();
+      if(contentMode==='video'){
+        renderWtTagRail();
+        renderVideoList('connected-folders');
+      }
+    }
+  });
+
   async function refreshVideosInBackground() {
     if (videoBackgroundRestoreRunning||window.__videoFolderRemoveRunningV3249) return;
     videoBackgroundRestoreRunning = true;
@@ -145612,7 +145819,7 @@ function installVideoWorldCupUi() {
   const resetNativeOpenV3237=(...args)=>IDBFactory.prototype.open.call(indexedDB,...args);
   let resetReportV3237=null, resetStartedV3237=0, resetRunningV3237=false;
   const RESET_DELETE_SOFT_MS_V3240=15000, RESET_DELETE_TOTAL_MS_V3240=180000, RESET_VERIFY_MS_V3240=5000;
-  const resetBuildV3240=()=>Number(window.viewerCurrentHtmlBuildV789)||3744;
+  const resetBuildV3240=()=>Number(window.viewerCurrentHtmlBuildV789)||3746;
   function resetLogV3237(stage, data={}){
     if(!resetReportV3237)return;
     const {ms:operationMs,...rest}=data;
@@ -147870,7 +148077,7 @@ document.addEventListener(
   window.VideoLibraryBridgeV3356=Object.freeze({
     invalidate(){videoLibraryCountCacheV3356=null;},
     state(){
-      const list=loadVideoList(), bookmarks=getVideoWorkBookmarkSet();
+      const list=window.WVConnected3745.view('video',loadVideoList()), bookmarks=getVideoWorkBookmarkSet();
       let c=videoLibraryCountCacheV3356;
       if(!c||c.list!==list||c.length!==list.length||c.bookmarks!==bookmarks||c.size!==bookmarks.size||c.revision!==videoDataRevisionV1322||c.workRevision!==videoWorkRuntimeRevisionV1322||c.groups!==__videoAvwikiSecurityDuplicateGroupsV762||c.workReady!==__videoWorkRuntimeReady||c.ltxPreset!==videoPresetEffectiveV3205.ltx||c.leakedPreset!==videoPresetEffectiveV3205.leaked||c.actressIndexBuild!==videoRamIndexStats.builds||c.actressIndexInvalidation!==videoRamIndexStats.invalidations){
         const actressAuditIndexV3441=getVideoRamIndex();
@@ -154118,12 +154325,13 @@ GitHub 온라인에서도 연결한 PC 이미지를 우선 사용합니다. 나�
 
   let setupPromptFinishedV1443 = false;
   let setupPromptInFlightV1443 = false;
+  window.viewerFolderGuideBusy3746=()=>setupPromptInFlightV1443||isFolderImportBusy()||anySetupDialogOpenV1445();
   let startupBusyRetriesV1443 = 0;
   const showPrompt = async () => {
     // v1443: app introduction first. Then check whether the shared image folder exists.
     if(window.viewerPwaIntroWaitV1442)await window.viewerPwaIntroWaitV1442;
     if (setupPromptFinishedV1443 || setupPromptInFlightV1443) return;
-    if (isFolderImportBusy()) {
+    if (isFolderImportBusy()||document.getElementById('videoSetupAssistantPromptV741_initial-db-3746')) {
       // Don't permanently lose the prompt if a scan/import overlay is busy on startup.
       // A first library scan can exceed 30 seconds, so keep waiting until it is idle.
       window.setTimeout(window.__wvTimer3617(()=>void showPrompt(),"setTimeout showPrompt",152214),1500);
@@ -154361,7 +154569,7 @@ body:is([data-wv-other3671],#wtBox.music-tab-active-v968) [data-wv-auto-video-pr
   const scheduleFlow=(flow,fn,delay=0)=>setTimeout(window.__wvTimer3617(()=>{if(isFlowCurrent(flow))void fn(flow);},"setTimeout scheduleFlow",152446),Math.max(0,Number(delay)||0));
 
   // v783: 초기 설정창에서 JSON 선택과 GitHub 설치를 나란히 제공할 수 있도록 보조 버튼을 지원한다.
-  const showChoice=({step='',daily=true,title,message,detailsText='',confirmText='예',cancelText='아니오',extraText='',onConfirm,onCancel,onExtra})=>{
+  const showChoice=({step='',daily=true,title,message,detailsText='',confirmText='예',cancelText='아니오',extraText='',onConfirm,onCancel,onExtra,initialDb3746=false})=>{
     if(promptOpen)return false;
     if(daily&&step&&wasShownToday(step))return false;
     promptOpen=true;
@@ -154391,15 +154599,34 @@ body:is([data-wv-other3671],#wtBox.music-tab-active-v968) [data-wv-auto-video-pr
       extra.textContent=extraText;
       extra.style.cssText='min-width:112px;padding:8px 13px;background:#237a55;color:#fff;border-color:#35966d;font-weight:850;';
     }
+    let remember3746=null;
+    if(initialDb3746){
+      layer.setAttribute('aria-label',title);
+      panel.style.maxHeight='calc(100vh - 36px)';panel.style.overflowY='auto';panel.style.boxSizing='border-box';
+      body.style.wordBreak='keep-all';body.style.overflowWrap='anywhere';body.style.fontSize='14px';
+      const label=document.createElement('label');
+      label.style.cssText='display:inline-flex;align-items:center;gap:8px;margin-right:auto;min-height:38px;cursor:pointer;font-size:14px';
+      remember3746=document.createElement('input');remember3746.type='checkbox';
+      remember3746.style.cssText='width:17px;height:17px;margin:0;accent-color:#7963d3';
+      label.append(remember3746,document.createTextNode('앞으로 묻지 않기'));
+      buttons.append(label);
+      label.title='체크하고 나중에를 누르면 다음 실행부터 설치 안내를 표시하지 않습니다.';
+      layer.addEventListener('keydown',e=>{
+        if(e.key==='Escape')e.stopPropagation();
+        if(e.key!=='Tab')return;
+        if(e.shiftKey&&e.target===remember3746){e.preventDefault();yes.focus();}
+        else if(!e.shiftKey&&e.target===yes){e.preventDefault();remember3746.focus();}
+      });
+    }
     const close=()=>{layer.remove();promptOpen=false;};
-    no.addEventListener('click',()=>{close();try{onCancel?.();}catch(err){console.warn('[v741 guide] 취소 후 처리 실패',err);}});
+    no.addEventListener('click',()=>{close();try{if(initialDb3746)onCancel?.(remember3746.checked);else onCancel?.();}catch(err){console.warn('[v741 guide] 취소 후 처리 실패',err);}});
     yes.addEventListener('click',()=>{close();try{onConfirm?.();}catch(err){console.warn('[v741 guide] 실행 실패',err);}});
     extra?.addEventListener('click',()=>{close();try{onExtra?.();}catch(err){console.warn('[v783 guide] GitHub 설치 실행 실패',err);}});
     layer.addEventListener('click',e=>{if(e.target===layer){close();onCancel?.();}});
     layer.addEventListener('keydown',e=>{if(e.key==='Escape'){close();onCancel?.();}});
     buttons.append(no,yes);
     if(extra)buttons.append(extra);
-    panel.append(h,body);if(more)panel.append(more);panel.append(buttons);layer.appendChild(panel);document.body.appendChild(layer);requestAnimationFrame(window.__wvTimer3617(()=>yes.focus(),"requestAnimationFrame showChoice",152487));return true;
+    panel.append(h,body);if(more)panel.append(more);panel.append(buttons);layer.appendChild(panel);document.body.appendChild(layer);requestAnimationFrame(window.__wvTimer3617(()=>(initialDb3746?no:yes).focus(),"requestAnimationFrame showChoice",152487));return true;
   };
 
   const showInfo=(title,message,onClose)=>{
@@ -154548,6 +154775,52 @@ body:is([data-wv-other3671],#wtBox.music-tab-active-v968) [data-wv-auto-video-pr
     if(!setupRunningV3236){activeFlow=null;promptOpen=false;document.querySelectorAll('[id^="videoSetupAssistantPromptV741_"]').forEach(el=>el.remove());}
   };
   window.viewerResumeAutoSetupV3237=()=>{if(!resetBlocksSetupV3237())queueSetupV3236('reset-aborted');};
+  // Only missing databases require initial consent. Deferral lives in this
+  // page, while an explicit opt-out survives a restart in the same profile.
+  const noDbPromptKey3746='video_setup_skip_initial_db_v3746';
+  let dbLater3746=false,dbApproved3746=false,waitingForFolder3746=false;
+  function skipInitialDb3746(){
+    if(dbLater3746)return true;
+    try{return ViewerCacheManager.storage.getItem(noDbPromptKey3746)==='1';}
+    catch(_){return false;}
+  }
+  function promptBusy3746(){
+    return window.viewerFolderGuideBusy3746?.()||window.__videoFolderImportRunningV3249||
+      window.viewerGithubDbBusyV3237?.();
+  }
+  function requestInitialDb3746(status,folder){
+    // Release the queue while a user is reading the prompt, and keep any
+    // folder events received during the wait. Re-read status before acting.
+    activeFlow=null;
+    setupFolderV3236 ||= folder;
+    if(promptBusy3746()){
+      waitingForFolder3746=true;
+      setupQueuedV3236=true;
+      return;
+    }
+    const needed=!status.actorCount&&!status.workCount?'배우·작품':!status.actorCount?'배우':'작품';
+    const finish=(install,remember=false)=>{
+      if(resetBlocksSetupV3237())return;
+      dbApproved3746=install;
+      dbLater3746=!install;
+      if(!install&&remember){
+        try{
+          ViewerCacheManager.storage.setItem(noDbPromptKey3746,'1');
+          if(ViewerCacheManager.storage.getItem(noDbPromptKey3746)!=='1')throw Error();
+        }catch(_){window.showToast?.('설정을 저장하지 못해 이번 실행에서만 설치를 미룹니다.',4000);}
+      }
+      queueSetupV3236('initial-db-choice');
+    };
+    const shown=showChoice({
+      step:'initial-db-3746',daily:false,initialDb3746:true,
+      title:'영상 데이터베이스를 설치하시겠습니까?',
+      message:'영상 정보를 인식하고 검색할 수 있도록 GitHub에서 '+needed+' DB를 내려받아 이 브라우저에 저장합니다.\n\n설치에는 시간이 걸릴 수 있습니다. 설치하지 않아도 영상 폴더를 등록하고 재생할 수 있습니다.\n\n나중에 옵션 → 영상 데이터베이스 → GitHub 동기화에서 설치할 수 있습니다.',
+      confirmText:'설치하기',cancelText:'나중에',
+      onConfirm:()=>finish(true),onCancel:remember=>finish(false,remember)
+    });
+    if(!shown)setupQueuedV3236=true;
+  }
+
   function queueSetupV3236(reason,folder=false){
     if(resetBlocksSetupV3237())return;
     if(reason==='resume'&&!setupQueuedV3236)return;
@@ -154559,6 +154832,10 @@ body:is([data-wv-other3671],#wtBox.music-tab-active-v968) [data-wv-auto-video-pr
   }
   async function runSetupV3236(){
     if(resetBlocksSetupV3237()||!isVideoSetupActiveV3505()||setupRunningV3236||promptOpen||activeFlow||!setupQueuedV3236)return;
+    if(window.viewerGithubDbBusyV3237?.()||(waitingForFolder3746&&promptBusy3746())){
+      queueSetupV3236('wait-for-dialog');return;
+    }
+    waitingForFolder3746=false;
     if(window.__videoFolderRemoveRunningV3249){queueSetupV3236('folder-unlink-wait');return;}
     setupRunningV3236=true;setupQueuedV3236=false;
     const folder=setupFolderV3236;setupFolderV3236=false;
@@ -154580,7 +154857,14 @@ body:is([data-wv-other3671],#wtBox.music-tab-active-v968) [data-wv-auto-video-pr
       if(window.getVideoListSnapshot?.()?.length)await window.VideoPersonalBridgeV2497?.preloadVideoRuntimeDataFromIndexedDb?.();
       let status=await getStatus();checkSetupResetV3237();
       if(deferBeforeDbV3505())return;
-      if(!dbCheckedV3236||!status.actorCount||!status.workCount){
+      const missingDb3746=!status.actorCount||!status.workCount;
+      const deferInstall3746=missingDb3746&&skipInitialDb3746();
+      if(missingDb3746&&!deferInstall3746&&!dbApproved3746){
+        requestInitialDb3746(status,folder);
+        return;
+      }
+      if(!missingDb3746)dbApproved3746=false;
+      if(!deferInstall3746&&(!dbCheckedV3236||missingDb3746)){
         // Check GitHub-managed DB versions once per session. Never replace user-imported JSON DBs.
         const source=await bridge.getVideoSetupDbSourcesV3236();checkSetupResetV3237();
         if(deferBeforeDbV3505())return;
@@ -154589,6 +154873,7 @@ body:is([data-wv-other3671],#wtBox.music-tab-active-v968) [data-wv-auto-video-pr
         if(needActor||needWork){
           const target=needActor&&needWork?'both':(needActor?'actors':'works');
           stage='배우·작품 DB 설치';
+          dbApproved3746=false;
           const result=await window.syncVideoGithubDbV782({force:false,manual:false,target});
           checkSetupResetV3237();status=await getStatus();checkSetupResetV3237();
           if(!status.actorCount||!status.workCount)throw result?.error||Error('데이터베이스 설치가 완료되지 않았습니다.');
@@ -154596,9 +154881,10 @@ body:is([data-wv-other3671],#wtBox.music-tab-active-v968) [data-wv-auto-video-pr
         }
         dbCheckedV3236=true;
       }
+      if(deferInstall3746)dbCheckedV3236=true;
       checkSetupResetV3237();if(!status.videoCount){activeFlow=null;return;}
       // Avoid unnecessary reprocessing on ordinary startup. Folder imports invalidate DONE flags.
-      if(status.localActressTotal>0){
+      if(!deferInstall3746&&status.localActressTotal>0){
         if(!isDone('avwikiMatch')){
           stage='AVWiki 배우 자동 매칭';
           checkSetupResetV3237();if(status.avwikiUnmatched>0)await bridge.runVideoAutoWikiMatchV3236();
@@ -154678,7 +154964,7 @@ body:is([data-wv-other3671],#wtBox.music-tab-active-v968) [data-wv-auto-video-pr
       title:status.videoCount>0?'동영상 폴더를 추가하시겠습니까?':'동영상 폴더를 등록하시겠습니까?',
       message:status.videoCount>0
         ? `현재 동영상 ${status.videoCount.toLocaleString()}개가 등록되어 있습니다.\n가이드에서는 필요한 만큼 폴더를 계속 추가할 수 있습니다.\n\n추가하지 않으려면 “건너뛰기”를 누르세요.`
-        : '동영상이 있는 폴더를 선택합니다.\n건너뛰어도 배우·작품 DB는 자동 설치됩니다.',
+        : '동영상이 있는 폴더를 선택합니다.\n배우·작품 DB 설치는 선택 사항입니다.',
       confirmText:'폴더 선택',cancelText:'건너뛰기',
       onConfirm:()=>{
         if(!isFlowCurrent(flow))return;
@@ -154799,7 +155085,7 @@ body:is([data-wv-other3671],#wtBox.music-tab-active-v968) [data-wv-auto-video-pr
 (function viewerLatestVersionV788(){
   'use strict';
 
-  const VIEWER_BUILD_V789 = 3744;
+  const VIEWER_BUILD_V789 = 3746;
   // Expose the actual HTML build to the separate localhost update checker.
   window.viewerCurrentHtmlBuildV789 = VIEWER_BUILD_V789;
 
@@ -154950,7 +155236,7 @@ try {
       notice.style.cssText = [
         'margin-top:14px','padding:11px 12px','border-radius:8px',
         'background:#3a2d12','border:1px solid #806524','color:#ffe9a6',
-        'font-size:13px','line-height:1.55','white-space:pre-wrap','font-weight:700'
+        'font-size:13px','line-height:1.55','white-space:pre-wrap','font-weight:700','overflow-wrap:anywhere','max-height:40vh','overflow:auto'
       ].join(';');
 
       const buttons = document.createElement('div');
@@ -155136,6 +155422,79 @@ try {
     if(go)location.reload();
   }
 
+  function localUpdateErrorText3745(data){
+    for(const msg of [data?.lastError,data?.error,data?.errorMessage,data?.message]){
+      if(typeof msg==='string'&&msg.trim())return msg.trim();
+    }
+    return '';
+  }
+  async function localUpdateProblem3745(code,data){
+    let detail=localUpdateErrorText3745(data),fromStatus=false;
+    if(code===502&&!detail){
+      const controller=new AbortController();
+      const timer=setTimeout(()=>controller.abort(),3500);
+      try{
+        const r=await fetch('/__webviewer_local/update-status',{cache:'no-store',signal:controller.signal});
+        if(r.ok){
+          const state=await r.json();
+          if(!state?.checking){
+            detail=localUpdateErrorText3745({lastError:state?.lastError});
+            fromStatus=!!detail;
+          }
+        }
+      }catch(_){}finally{clearTimeout(timer);}
+    }
+    let advice='';
+    if(/permission denied|access is denied|access denied|read.only file system|not writable|no writable|다른 프로세스|being used by another process|권한이 없/i.test(detail))
+      advice='설치 폴더의 쓰기 권한과 파일이 다른 프로그램에서 사용 중인지 확인해 주세요.';
+    else if(/no space left|disk (?:is )?full|not enough space|공간이 부족/i.test(detail))
+      advice='설치 디스크의 여유 공간을 확인해 주세요.';
+    else if(/no such host|dns|name resolution|dial tcp: lookup/i.test(detail))
+      advice='업데이트 주소를 찾지 못했습니다. 네트워크 연결과 DNS 설정을 확인해 주세요.';
+    else if(/x509|certificate|인증서/i.test(detail))
+      advice='서버 인증서를 확인하지 못했습니다. PC의 날짜와 시간, 네트워크 설정을 확인해 주세요.';
+    else if(/timeout|timed out|deadline exceeded|시간 초과/i.test(detail))
+      advice='업데이트 응답 시간이 초과됐습니다. 연결 상태를 확인한 뒤 다시 시도해 주세요.';
+    else if(/mismatch|checksum|sha-?256|불일치|검증 실패|build.*(?:invalid|missing)/i.test(detail))
+      advice='업데이트 파일 검증에 실패했습니다. 잠시 후 다시 확인해 주세요.';
+    else if(/github|upstream|http (?:429|5\d\d)|connection reset|unexpected eof/i.test(detail))
+      advice='업데이트 파일을 가져오지 못했습니다. 잠시 후 다시 확인해 주세요.';
+    else if(!detail)advice='서버가 상세 오류를 보내지 않았습니다. 잠시 후 다시 확인해 주세요.';
+    return ['HTTP '+code,advice,detail?((fromStatus?'서버에 기록된 최근 오류':'서버 응답')+'\n'+detail):''].filter(Boolean).join('\n\n');
+  }
+  async function runLocalCheck3745(button){
+    // Retry a confirmed transient upstream failure once. Never repeat server installation.
+    for(let attempt=0;attempt<2;attempt++){
+      const resp=await fetch('/__webviewer_local/check-now',{
+        method:'POST',cache:'no-store',credentials:'same-origin',
+        headers:{'X-WebViewer-Update':'check-now','Content-Type':'application/json'},body:'{}'
+      });
+      let status=null;
+      try{status=await resp.json();}catch(_){}
+      if(status?.checking===true){
+        // Another check may still be running. Its previous lastError is stale.
+        for(let i=0;i<8;i++){
+          await new Promise(r=>setTimeout(r,1000));
+          const poll=await fetch('/__webviewer_local/update-status',{cache:'no-store',signal:AbortSignal.timeout(3500)});
+          if(!poll.ok)break;
+          const state=await poll.json();
+          if(state?.checking===false){
+            if(state.lastError)throw Error('서버에 기록된 최근 오류\n'+state.lastError);
+            return {resp:poll,status:state};
+          }
+        }
+        throw Error('로컬호스트에서 업데이트를 확인 중입니다. 잠시 후 다시 확인해 주세요.');
+      }
+      const transient=/(?:upstream HTTP (?:500|502|503|504)\b|connection reset by peer|unexpected EOF|TLS handshake timeout|i\/o timeout|context deadline exceeded)/i;
+      if(attempt===0&&resp.status===502&&transient.test(status?.lastError||'')){
+        if(button)button.textContent='업데이트 다시 확인 중';
+        await new Promise(r=>setTimeout(r,1200));
+        continue;
+      }
+      return {resp,status};
+    }
+  }
+
   async function checkLocalhostUpdateV1461(options){
     const opt=options||{};
     const manual=opt.manual===true;
@@ -155145,6 +155504,7 @@ try {
     if(manual){if(localManualBusyV3512)return;localManualBusyV3512=true;}
     else localAutoBusyV3512=true;
     if(button){button.disabled=true;button.textContent='업데이트 확인중';}
+    let retry3745=false,checking3745=false;
     try {
       if(!manual){
         // 화면의 자동 알림은 GitHub version.json이 아니라 로컬호스트 서버의
@@ -155175,11 +155535,12 @@ try {
         return;
       }
       markViewerLatestSessionAcknowledgedV889();
-      const resp=await fetch('/__webviewer_local/check-now',{
-        method:'POST',cache:'no-store',credentials:'same-origin',
-        headers:{'X-WebViewer-Update':'check-now','Content-Type':'application/json'},
-        body:'{}'
-      });
+      checking3745=true;
+      const {resp,status}=await runLocalCheck3745(button);
+
+
+
+
       if(resp.status===404||resp.status===405){
         await showViewerUpdateDialogV789({
           title:'로컬호스트 서버 업데이트 필요',
@@ -155189,11 +155550,13 @@ try {
         });
         return;
       }
-      let status=null;
-      try{status=await resp.json();}catch(_){ }
+
+
       if(!resp.ok){
-        throw new Error(status?.error||status?.errorMessage||('서버 업데이트 HTTP '+resp.status));
+        throw new Error(await localUpdateProblem3745(resp.status,status));
       }
+      if(!status||typeof status!=='object'||Array.isArray(status))throw Error('서버의 업데이트 응답을 읽을 수 없습니다.');
+      checking3745=false;
       setViewerLatestBlinkV886({version:Math.max(Number(status?.localBuild)||0,Number(status?.remoteBuild)||0)},status?.serverUpdateAvailable===true);
       publishViewerServerUpdateV3282(status?.serverUpdateAvailable,status?.remoteServerVersion,'local-status');
       // v1913 / Go 14.65: explicitly approved and SHA-256 verified EXE updates.
@@ -155213,7 +155576,7 @@ try {
             body:'{}'
           });
           const updateResult=await updateResponse.json().catch(()=>null);
-          if (!updateResponse.ok) throw new Error(updateResult?.error||'서버 교체 준비 실패: HTTP '+updateResponse.status);
+          if (!updateResponse.ok) throw new Error(await localUpdateProblem3745(updateResponse.status,updateResult));
           await showViewerUpdateDialogV789({
             title:'서버 업데이트 적용 중',
             message:'새 서버 '+targetVersion+'의 파일 검증이 완료되었습니다.',
@@ -155249,18 +155612,24 @@ try {
     }catch(error){
       console.warn('[local viewer update v1461]',error);
       if(manual){
-        await showViewerUpdateDialogV789({
-          title:'로컬호스트 자동 교체 실패',
-          message:'현재 HTML은 변경하지 않았습니다.',
+        retry3745=await showViewerUpdateDialogV789({
+          title:checking3745?'로컬호스트 업데이트 확인 실패':'로컬호스트 자동 교체 실패',
+          message:checking3745?'업데이트 결과를 확인하지 못했습니다.':'서버 교체를 완료하지 못했습니다.',
           notice:String(error?.message||error),
-          cancelText:'닫기',closeOnly:true
+          cancelText:'닫기',downloadText:'다시 확인',closeOnly:!checking3745
         });
+
+
+
+
+
       }
     }finally{
       if(manual)localManualBusyV3512=false;
       else localAutoBusyV3512=false;
       if(button){button.disabled=false;button.textContent=oldText||'최신버전';}
     }
+    if(retry3745&&checking3745)return checkLocalhostUpdateV1461(opt);
   }
 
   async function runViewerLatestCheckV789(options){
@@ -155506,7 +155875,7 @@ try {
 
   // Keep the newest entry embedded for offline startup.
   function collectViewerChangeLogV822(){
-    return [{build:3744,detail:"폴더별로 병합할 때 작품명과 대표번호, 추가번호를 ZIP에 기록합니다. 병합 분리에서 회차별로 복원할 추가번호를 확인할 수 있습니다. 소속을 확인할 수 없는 번호가 있으면 합본을 유지합니다."},{build:3743,detail:"히토미 개별검색 후보에 ‘병합’을 추가했습니다. 현재 작품에 한 편씩 합치고 추가번호를 저장합니다. 보유한 후보의 원본 파일은 유지하며 온라인 후보는 일반 병합과 번역 후 병합을 선택할 수 있습니다."},{build:3742,detail:"히토미 개별정보 검색의 ‘즉시’로 표지 유사도 80% 이상인 후보의 번호를 모두 추가합니다. 대표번호가 없고 한 작품만 일치하면 기존처럼 파일명에 대표번호를 넣습니다. 기존 대표번호와 추가번호는 중복 등록하지 않습니다."},{build:3741,detail:"히토미 개별정보 검색에서 후보 옆 ‘번호’를 누르면 파일명과 대표번호를 유지하고 현재 작품에 추가번호만 저장합니다. 검색창을 열어 둔 채 여러 번호를 차례로 추가할 수 있습니다."},{build:3740,detail:"우측 즐겨찾기에서 자동 등록한 표지는 1폴더, 2폴더 순으로 표시합니다. 직접 추가한 페이지는 기존 페이지 번호를 유지합니다."},{build:3739,detail:"ZIP·CBZ와 로컬 이미지 폴더를 열면 처음 100개 서브폴더의 첫 이미지를 페이지 즐겨찾기에 자동으로 추가합니다. 최상위 이미지는 제외하며, 직접 해제한 폴더는 다시 등록하지 않습니다."},{build:3738,detail:"히토미 개별정보 검색 옆에 ‘즉시’를 추가했습니다. 표지 유사도 80% 이상인 후보가 한 작품이면 파일명에 번호만 추가합니다. 후보가 없거나 여러 작품이면 직접 선택할 수 있습니다."},{build:3737,detail:"보유 작품 병합 시 개별 파일명에서 앞의 작가·그룹과 확장자만 제외합니다. 제목 중간의 히토미 번호와 번역 태그를 유지하고 회차별 번호를 ZIP 내부 목차에도 저장합니다."},{build:3736,detail:"히토미 개별정보 검색에서 표지 비교 해상도를 64×64로 높였습니다. 저장된 표지 크기와 순위 가산점은 유지됩니다."},{build:3735,detail:"히토미 개별정보 검색에서 표지 유사도를 표시하고 후보 순위에 반영합니다. 직접 선택한 작품과 편집 중인 파일명은 유지됩니다."},{build:3734,detail:"창 안에서 드래그를 시작해 바깥에서 놓았을 때 배경 클릭으로 처리되어 창이 닫히는 문제를 수정했습니다."},{build:3733,detail:"병합 분리 시 서브폴더명에서 정렬 순번을 뺀 이름을 사용합니다. 앞에 작가·그룹명이 없으면 외전과 특별편에도 합본의 작가·그룹명을 붙입니다."},{build:3732,detail:"병합 분리 시 話1~3처럼 회차 단위가 앞에 오거나 번역 태그가 붙은 합본에서도 같은 시리즈의 개별 ZIP 파일명에 작가·그룹명을 복원합니다."},{build:3731,detail:"보유 작품 병합 순서 확인창에서 회차별 서브폴더 제목과 예상 통합 제목을 바로 수정할 수 있습니다. 실제 저장할 ZIP·CBZ 파일명을 미리 확인할 수 있습니다."},{build:3730,detail:"만화 포스터 3종에서 표지에 마우스를 0.5초 올리면 전체 제목이 표시됩니다. 긴 제목은 가운데를 줄여 마지막 회차나 권수를 확인할 수 있습니다."},{build:3729,detail:"보유 작품 병합 순서 확인창에서 압축파일 안의 서브폴더 제목을 회차별로 편집할 수 있습니다. 수정한 제목은 순서를 바꿔도 해당 회차를 따라가며 대표 파일명은 유지됩니다."},{build:3728,detail:"책장모드 나무 무늬에서 오른쪽 옵션 제목과 선택되지 않은 버튼의 글자색과 그림자를 왼쪽 레일의 글자 대비 설정에 맞췄습니다."},{build:3727,detail:"폭죽쇼 첫 인사를 ‘지난 한 해 정말 수고많으셨습니다.’로 수정했습니다."},{build:3726,detail:"만화 책장모드의 나무·다크·라이트 무늬에서 사이드 메뉴의 옵션 묶음 배경을 투명하게 바꾸고 테두리만 남겼습니다. 버튼 색은 그대로 유지합니다."},{build:3725,detail:"히토미 개별검색에서 [이름] 형식은 작가와 그룹을 각각 검색합니다. 같은 작품번호는 후보에 한 번만 표시합니다."},{build:3724,detail:"히토미 개별정보 검색에서 한 작품만 열어도 현재 작품 삭제를 사용할 수 있습니다. 삭제하면 검색창이 닫히고 작품목록이 갱신됩니다."},{build:3723,detail:"히토미 개별검색에서 작가·그룹도 반영을 누르면 선택한 후보에 없는 작가나 그룹은 미정으로 표시합니다."},{build:3722,detail:"히토미 연속 개별검색에서 패스 옆의 현재 작품 삭제를 누르면 목록에서만 삭제하거나 원본 ZIP·CBZ까지 삭제할 수 있습니다. 삭제를 마치면 다음 작품으로 넘어갑니다."},{build:3721,detail:"만화 다중 선택에서 히토미 개별정보 검색을 열면 파일명 변경 또는 패스로 다음 작품을 이어서 검토할 수 있습니다. 검색 후보는 한국어와 일본어만 표시합니다."},{build:3720,detail:"내 만화의 작가·그룹 이름은 띄어쓰기와 대소문자가 달라도 함께 검색됩니다. 왼쪽 목록에서는 한 줄로 모아 보유 작품 수를 합산합니다."},{build:3719,detail:"두 작품 뷰어의 페이지 편집에서 상대편 이미지를 현재 장 앞뒤에 삽입하거나 현재 장을 삭제할 수 있습니다. 비교창에서 작품별 실행 취소와 다시 실행을 지원합니다."},{build:3718,detail:"두 작품 뷰어에서 편집한 장을 기존 ZIP·CBZ 또는 이미지 폴더의 원본 파일에 저장할 수 있습니다. 저장할 작품과 페이지를 확인한 뒤 진행하세요."},{build:3717,detail:"두 작품 뷰어에서 같은 위치를 도장으로 복사하거나 현재 장 전체를 교체할 수 있습니다. 큰 이미지 해상도에 맞춰 작업하고 PNG 한 장 또는 작품의 전체 이미지가 담긴 새 압축파일을 저장합니다."},{build:3716,detail:"작품목록에서 두 작품을 선택하면 하단의 두 작품 뷰어로 나란히 볼 수 있습니다. 첫 번째 선택은 왼쪽, 두 번째 선택은 오른쪽에 열리고 닫은 뒤에도 선택이 유지됩니다."},{build:3715,detail:"히토미 개별정보 검색의 후보 목록 높이를 80px 늘려 기본 크기에서 세 줄까지 한눈에 볼 수 있습니다."},{build:3714,detail:"히토미 개별정보 검색에서 각 후보를 온라인 뷰어로 열거나 다운로드할 수 있습니다. 후보별 뷰어와 저장 버튼은 파일명 변경 대상과 편집 내용을 그대로 유지합니다."},{build:3713,detail:"히토미 개별정보 검색에서 현재 ZIP·CBZ와 오른쪽 후보를 두 작품 비교로 나란히 볼 수 있습니다. 각 작품의 페이지를 따로 맞춘 뒤 양쪽을 함께 넘길 수 있습니다."},{build:3712,detail:"히토미 개별정보 검색에서 언어별 제목을 따로 비교하고 1과 01을 같은 권수로 인식합니다. 후보를 선택한 뒤 한글 제목을 파일명에 반영하거나 원래 제목으로 되돌릴 수 있습니다."},{build:3711,detail:"히토미 개별정보 검색의 파일명 변경에 기존 실제 ZIP·CBZ 파일 변경 확인창을 연결했습니다. 폴더 쓰기 권한이 있으면 추가 요청 없이 진행하고, 권한이 필요할 때만 진행 버튼에서 브라우저에 요청합니다."},{build:3710,detail:"화이트·크리스마스·2027 테마에서 히토미 검색 제목, 출처와 언어, 검색 상태, 결과 없음 및 오류 안내의 글자 대비를 높였습니다. 긴 상태 문구는 화면 폭에 맞춰 줄바꿈합니다."},{build:3709,detail:"히토미 개별정보 검색에서 변경 확정을 누르면 바로 폴더 쓰기 권한을 요청하도록 수정했습니다. 검색 후보의 표지와 글자가 다음 줄에 겹치지 않도록 목록 높이도 조정했습니다."},{build:3708,detail:"히토미 일반 저장에서 실패한 페이지만 최대 5회 재수신합니다. 만화 ZIP·CBZ 포스터 메뉴에 히토미 개별정보 검색을 추가했습니다. 현재 작품과 검색 후보의 표지·제목·작가·그룹을 비교한 후, 선택한 번호를 넣어 실제 파일명을 변경할 수 있습니다."},{build:3707,detail:"새해 폭죽 3번 기억의 별빛을 14초, 6번 새해의 축복을 15초로 조정했습니다. 히토미 온라인에서 저장을 마친 작품은 폴더 전체 검색 없이 보유중으로 표시합니다. 등록된 만화 폴더 안에 저장하면 해당 작품도 목록에 바로 추가됩니다."},{build:3706,detail:"한국 시간 2027년 2월 1일 0시부터 새해 폭죽쇼가 자동 재생되지 않습니다. 공용 설정의 폭죽쇼 보기로는 계속 재생할 수 있습니다."},{build:3705,detail:"업데이트 후 웹뷰어를 처음 열면 새해 불꽃쇼가 한 번 나옵니다. 한국 시간 12월 31일 23시 59분부터 1월 1일 0시 1분 직전까지 웹뷰어를 열어 두면 한 번 더 재생됩니다. 두 시점이 겹치면 한 번만 나옵니다."},{build:3704,detail:"2번 불꽃쇼를 9초로 단축했습니다. 4번은 하트가 4초 먼저 피어나고 모양이 완성된 뒤 소원 문구가 나옵니다. 무작위로 등장하던 양 불꽃을 제거했습니다."},{build:3703,detail:"새해 불꽃쇼가 일곱 장면으로 이어집니다. 4번은 보랏빛에서 분홍빛으로 피어나는 하트, 5번은 황금빛 폭포 뒤에 온 하늘이 붉게 물드는 불꽃입니다."},{build:3702,detail:"2027년 테마에서 창 맨 위 제목 표시줄이 만화·영상 탭의 배경색을 따라가도록 수정했습니다."},{build:3701,detail:"2027년 테마 헤더에 색동저고리를 입은 아기 양과 복건을 쓴 고양이, 한 쌍의 복주머니를 담았습니다."},{build:3700,detail:"히토미 작가·그룹 모아보기 상단에서 언어를 바꿀 수 있습니다. 처음 검색한 목록과 언어, 스크롤 위치는 그대로 유지됩니다."},{build:3699,detail:"만화 레일의 작가 검색 아이콘과 제목을 라이브러리와 같은 왼쪽 기준선에 맞췄습니다."},{build:3698,detail:"작가 검색 접기 버튼을 폭 조절과 OR/AND 버튼 오른쪽 끝으로 옮겼습니다."},{build:3697,detail:"UI 2.0 만화 레일에서 폭 조절과 OR/AND 버튼을 작가 검색 오른쪽으로 옮겨 한 줄로 합쳤습니다."},{build:3696,detail:"2027 테마의 새해 기본 배경을 연분홍 계열로 통일하고 목록 상단 아이콘을 로즈 브라운으로 바꿨습니다."},{build:3695,detail:"2027 테마에 매화 연분홍 레일과 웜 화이트 작품 영역, 버건디 선택 버튼을 적용했습니다. 만화와 영상의 배경색을 따로 저장하고 새해 기본으로 복원할 수 있습니다."},{build:3694,detail:"책장 상단 메뉴의 색과 무늬를 좌우 레일에 맞추고 아래쪽에 얕은 그림자를 넣었습니다."},{build:3693,detail:"책장에서 포스터 폴더명을 표시하거나 숨길 때 표지 행과 선반 간격을 함께 다시 계산하고 보고 있던 줄을 유지합니다."},{build:3692,detail:"책장에 따뜻한 선반 조명과 월넛 색상 버튼을 적용하고 오른쪽 설정을 항목별로 묶었습니다. 표지 하단에 제목과 즐겨찾기를 표시하고 읽음 표시와 매칭 버튼을 숨겼습니다."},{build:3691,detail:"다크·라이트 책장 중앙의 무늬를 양쪽 레일과 바깥 테두리, 상단 메뉴에 이어서 표시합니다."},{build:3690,detail:"다크·라이트 책장 상단의 겹친 선을 제거하고 메뉴, 양쪽 사이드와 제목 색상을 무늬에 맞췄습니다."},{build:3689,detail:"만화 사이드 설정에 책장모드 무늬 선택 추가 · 나무, 다크, 라이트 선택 및 자동 저장"},{build:3688,detail:"공용 설정의 테마에 2027년을 추가했습니다. UI 2.0에서 아기 양과 매화가 있는 새해 헤더를 볼 수 있습니다."},{build:3687,detail:"만화 가이드 · 점톤, 노이즈, 눈 효과, 넘김 소리는 클릭으로 켜고 끕니다. 0.6초 누르거나 우클릭하면 세부 설정이 열립니다."},{build:3686,detail:"만화 가이드 · 화면 보정과 작품별 저장값을 함께 지우는 버튼 이름을 ‘효과초기화’로 변경했습니다."},{build:3685,detail:"만화 가이드 · 펼침 바로 오른쪽에 가로 분할, 넘김 효과, 자동 넘김을 배치했습니다. 시간과 속도는 툴팁과 설정 메뉴에서 확인할 수 있습니다."},{build:3684,detail:"만화 가이드 · 가로 분할, 넘김 효과, 자동 넘김을 아이콘 3개로 정리했습니다. 클릭으로 켜고 끄며, 0.6초 누르거나 우클릭하면 분할 방향을 바꾸거나 설정을 열 수 있습니다."},{build:3683,detail:"새해 폭죽쇼 · 불씨에 빛 번짐과 연기를 더하고, 꼬리가 가늘어지며 흩어지도록 바꿨습니다."},{build:3682,detail:"새해 폭죽쇼 · 여섯 가지 테마 모두 한강 야경을 사용합니다. 새 강변에 맞춰 폭죽과 분수의 발사 위치, 물에 비치는 불빛을 조정했습니다."},{build:3681,detail:"새해 폭죽쇼 · 한강의 황금 새해 테마에 가로형 고화질 야경을 적용하고 강물 반사 위치를 맞췄습니다."},{build:3680,detail:"새해 폭죽쇼 · 여섯 번째 테마 ‘한강의 황금 새해’ 추가. 금빛과 보랏빛 불꽃 뒤로 2027과 Happy New Year가 강물에 비칩니다."},{build:3679,detail:"새해 폭죽쇼 · 첫 대폭발의 바깥 불꽃이 화면 모서리를 넘어 퍼지도록 확대했습니다."},{build:3678,detail:"새해 폭죽쇼 · 발사음과 불꽃 모양별 효과음 5종을 내장하고 연발 음량을 조절했습니다."},{build:3677,detail:"새해 폭죽쇼 · 대폭발, 삼단 분수, 황금 폭포, 피날레 추가. 계속 보기로 5개 테마 순환, 테마마다 붉은 양 등장 확률 30%"},{build:3676,detail:"새해 폭죽쇼 · 폭죽이 터질 때마다 세 가지 효과음 중 하나를 무작위로 재생"},{build:3675,detail:"2027 새해 폭죽쇼 · 16초 공연마다 30% 확률로 금빛 뿔의 붉은 양 폭죽 등장"},{build:3674,detail:"2027 새해 폭죽쇼 · 계속 보기, 폭죽 효과음과 음량 조절 추가"},{build:3673,detail:"2027 새해 폭죽쇼 · 공용 설정에서 재생, 한국 시간 새해 카운트다운과 1월 1일 한 번 자동 재생"},{build:3672,detail:"만화 화면 보정 가이드 · 색감 옆에 흑백 전환 아이콘 추가, 작품별 효과고정 및 효과해제 지원"},{build:3671,detail:"만화 포스터 목록 · 스크롤 시 카드 재사용과 행 교체 최적화"},{build:3670,detail:"캐릭터 추출 · 브러시와 올가미로 선택한 영역의 경계만 AI로 보정"},{build:3669,detail:"캐릭터 추출 · 로컬 모듈이 없으면 GitHub에서 자동으로 받아 검증 후 브라우저에 저장"},{build:3668,detail:"캐릭터 추출 편집기 외부화 · 원본 영역 자동 분석, AI 클릭 추가·제거, 브러시 보정 및 투명 PNG"},{build:3667,detail:"크리스마스 테마 · 만화뷰 가이드에서 크리스마스 배경·반투명·흰색·검정 전환"},{build:3666,detail:"만화뷰 가이드 · 점톤과 노이즈 농도를 설정창 하단 슬라이더에서 1% 단위로 조절"},{build:3665,detail:"만화뷰 가이드 1.0 · 하단 삭제·표지·즐겨찾기·편집 버튼을 상단 크기에 맞춤"},{build:3664,detail:"만화 넘김소리 설정 · 소리 목록 아래에 볼륨 슬라이더와 현재 퍼센트 표시"},{build:3663,detail:"만화 설정 · UI 스타일 아래에서 만화뷰 가이드 1.0과 2.0을 전체 UI와 별도로 선택하고 저장"},{build:3662,detail:"UI 2.0 · 만화 가이드를 약 1.3배로 조정하고 하단 삭제·표지·즐겨찾기·편집 버튼의 크기와 테마를 가이드에 맞춤"},{build:3661,detail:"만화 펼침 · 클릭과 드래그를 항상 함께 사용하고 UI 2.0의 만화 가이드 버튼과 글자 확대"},{build:3660,detail:"만화 가이드 · 가로와 펼침에서 넘김 효과 시간을 항상 초 단위로 표시하고 편집뷰·즐겨찾기뷰·캐릭터의 개별 테두리 제거"},{build:3659,detail:"만화 세로뷰 · 자동스크롤 버튼을 종이와 손가락 아이콘으로 변경"},{build:3658,detail:"만화 화면 보정 · 한장 그림자 버튼을 사진과 그림자 아이콘으로 변경"},{build:3657,detail:"만화 화면 보정 · 선명도와 한장 그림자 바로 켜기·끄기, 선택 메뉴와 점톤·노이즈·넘김소리 세부 설정 통합"},{build:3656,detail:"만화 화면 보정 가이드 · 아이콘과 설정값의 가로 정렬, 드롭다운 화살표 및 선택 영역 복구"},{build:3655,detail:"만화 화면 보정 가이드 · 디밍, 대비, 배경화면, 밝기, 색감, 연필, 선명도, 넘김소리, 눈 효과, 점톤, 노이즈를 아이콘과 현재 설정값으로 표시"},{build:3654,detail:"만화 상단 가이드 · 편집뷰는 그리드와 연필, 즐겨찾기뷰는 펼친 책과 하트 아이콘으로 표시"},{build:3653,detail:"만화 목록 · 창 복귀와 스크롤 후 마우스를 움직일 때 정보창 표시, 예비 행 한 줄씩 보충, 창 전환과 첫 입력 진단 추가"},{build:3652,detail:"만화 목록 · 준비된 표지 행 유지, 스크롤 여유 구간에 예비 행 보충, 뷰어 복귀 시 정보창 자동 표시 억제"},{build:3651,detail:"만화 목록 · 스크롤 중 표지 정보 표시 보류, 뷰어 복귀 시 기존 카드와 목록 위치 유지"},{build:3650,detail:"만화 컷씬 옵션을 가이드로 이동하고 화이트 테마 적용"},{build:3649,detail:"만화 가이드 · 이미지 삭제 버튼과 페이지 번호 표시 메뉴 제거, 페이지 번호 항상 표시"},{build:3648,detail:"만화 뷰어 · 가이드 제목 유지, 우측 상단에 작품명 없이 페이지 표시"},{build:3647,detail:"만화 가이드 · 자동번역저장과 도장 버튼 제거, 자동스크롤·자동컷씬·자동넘김 아이콘 통일"},{build:3646,detail:"만화 가로·펼침 · 접힌 모서리 아이콘 두 개로 넘김 방향 선택 및 효과 해제"},{build:3645,detail:"만화 가이드 · 페이지 표시 옆에 고정 체크상자, 해상도 오른쪽에 닫기 버튼 배치"},{build:3644,detail:"만화 뷰어 · 상단 현재 페이지 숫자를 눌러 입력하면 마지막 입력 1초 후 이동"},{build:3643,detail:"만화 상단 가이드 · 페이지 화살표 제거, 이전·다음 파일과 폴더 이동 아이콘 적용"},{build:3642,detail:"가로와 펼침의 페이지 넘김 효과를 공통 아이콘으로 켜고 끄기 · 모드별 설정 유지"},{build:3641,detail:"가로 나눔 · 먼저 볼 절반을 선택하고 다시 누르면 해제"},{build:3640,detail:"만화 뷰어 상단 가이드 · 가로, 세로, 컷씬, 펼침을 아이콘으로 표시"},{build:3639,detail:"만화 포스터 스크롤 · 표지 행과 페이지 수를 화면 갱신에 맞춰 반영하고 제목 너비를 재사용"},{build:3638,detail:"포스터 파일 읽기와 이미지 디코딩을 별도 작업으로 분리 · 스크롤 중 배치 재계산 감소"},{build:3637,detail:"포스터 3종 · 진행 방향 96장과 반대 방향 24장 선행 준비 및 가까운 카드 순차 생성"},{build:3636,detail:"내보유 만화 표지 자동 최적화 · 세로형 250px, 가로형 520px, WebP 60%"},{build:3635,detail:"포스터 목록 이탈 시 대기 작업 정리 · 저장 장수 묶음 조회"},{build:3634,detail:"포스터 화면 우선 로딩 · 장수 조회 분리 및 표지 대기 진단"},{build:3633,detail:"포스터 3종 스크롤 최적화 · 제목과 태그 배치 시 화면 재계산 감소"},{build:3632,detail:"포스터 제목 끝 즐겨찾기 버튼 및 포스터+제목 상시 표시 모드 추가"},{build:3631,detail:"태그 목록 내보유·외부만화 전환 및 체크 색상 안내"},{build:3630,detail:"히토미 온라인 검색 태그의 성별을 태그명 뒤에 ♀·♂로 표시"},{build:3629,detail:"내용 미리보기에서 일반 페이지 전체 표시 및 긴 웹툰 상단 맞춤"},{build:3628,detail:"내용 미리보기 세로 320px 및 포스터 비율 적용"},{build:3627,detail:"내용 미리보기를 작품목록 전체 폭에 맞추고 페이지 너비 320px, 높이 최대 480px로 조정"},{build:3626,detail:"검색 결과에서 ZIP·CBZ 파일명에 대표번호 추가"},{build:3625,detail:"새로고침 시 작품 정보·내용 미리보기 옵션 상태 동기화"},{build:3624,detail:"내용 미리보기 이미지 cover 적용"},{build:3623,detail:"태그에 맞춘 정보창과 포스터 크기 내용 미리보기, 이전·다음 페이지 이동"},{build:3622,detail:"만화 UI 2.0 내용 미리보기와 페이지 바로 열기"},{build:3621,detail:"웹툰 시작 이미지 배치 직후 첫 컷 검사 및 분석·합성 시간 진단"},{build:3620,detail:"웹툰 컷씬 시작 페이지 우선 처리 및 첫 컷 표시 후 부가 UI 구성"},{build:3619,detail:"목록 크기·위치 캐시, 마우스 누름 시 시작 이미지 준비, ZIP 검증 병렬화 및 초기 긴 프레임 진단"},{build:3618,detail:"첫 장 우선 표시, 눈 효과 계산 보류, 가로뷰 부가 패널 지연 구성과 비동기 표시 진단"},{build:3617,detail:"ZIP 핸들과 검증한 페이지 목록 재사용, 시작 이미지 선행 디코딩, 첫 표시 시점별 진단 20건"},{build:3616,detail:"만화 시작 이미지 우선 읽기, ZIP 방향 기억, 포스터 미리 읽기와 이어보기 병렬 조회"},{build:3615,detail:"만화 뷰어 실행 진단에서 부가 UI 5개를 선택해 첫 화면 표시 시간을 비교할 수 있습니다."},{build:3614,detail:"만화 뷰어 실행 진단에 긴 작업별 함수, 호출 위치와 강제 레이아웃 시간을 추가했습니다."},{build:3613,detail:"만화 뷰어 실행 진단에 파일 경로·DB·페이지 읽기·메인 스레드 세부 측정을 추가했습니다."},{build:3612,detail:"만화 뷰어 실행 진단에서 작품을 클릭한 뒤 첫 화면이 보일 때까지 구간별 소요 시간을 확인할 수 있습니다."},{build:3611,detail:"작품 정보 미리보기의 대기 시간을 없애고 0.3초 페이드인과 페이드아웃을 적용했습니다."},{build:3610,detail:"포스터+정보는 마우스를 올린 작품만 즉시 생성하고 0.3초 페이드 효과와 태그 배치 캐시를 유지합니다."},{build:3609,detail:"포스터 모드에서 제목과 페이지 수, 평점, 즐겨찾기, 메뉴가 0.3초 동안 부드럽게 나타나고 사라집니다."},{build:3608,detail:"포스터+정보에서 작가·그룹·태그·보기·메뉴 위로 마우스를 옮겨도 표지 확대가 유지됩니다."},{build:3607,detail:"포스터+정보에서 작가·그룹·태그와 버튼에 마우스를 올려도 테두리와 글자색, 배경색이 바뀌지 않습니다."},{build:3606,detail:"포스터+정보에서 화면 주변의 정보를 미리 준비하고, 마우스를 올리거나 벗어나면 0.3초 동안 부드럽게 전환합니다."},{build:3605,detail:"포스터에서 작가·그룹·태그 모아보기를 닫은 뒤 평점과 즐겨찾기가 남는 현상을 수정했습니다."},{build:3604,detail:"좌우 패널 슬라이드 바에 테두리만 남기고 배경을 투명하게 변경했습니다."},{build:3603,detail:"좌우 패널을 모두 숨긴 경우에만 상단 패널 숨기기 아이콘이 활성화됩니다."},{build:3602,detail:"포스터+정보 모드에서 마우스를 올리면 제목과 태그가 즉시 표시됩니다."},{build:3601,detail:"리스트 모드를 작품 정보 미리보기 바로 위로 옮기고 세 버튼을 한 줄에 하나씩 배치했습니다."},{build:3600,detail:"포스터+정보 모드에서 표지 위 태그를 누르면 같은 태그의 보유 작품을 모아봅니다. +숫자를 누르면 전체 태그가 열립니다."},{build:3599,detail:"포스터 모드에서 마우스를 올릴 때만 일반 리스트와 같은 스타일로 페이지 수를 표시합니다."},{build:3598,detail:"포스터 모드에 페이지 수를 표시하고 작품 정보 미리보기에 전체 폴더 경로나 폴더명을 표시합니다."},{build:3597,detail:"만화 UI 2.0 설정의 리스트 모드에서 일반 리스트와 포스터 모드를 선택할 수 있습니다."},{build:3596,detail:"작품 정보창이 0.2초 후 열립니다. 배경에 투명도를 주고 태그는 ♀·♂로, 버튼은 보기·메뉴로 표시합니다."},{build:3595,detail:"만화 UI 2.0 일반 목록에서 포스터 위에 마우스를 올리면 작품 정보가 표시됩니다. 태그를 누르면 같은 태그의 보유 작품을 모아 봅니다."},{build:3594,detail:"만화 포스터 평점은 기본적으로 클릭으로 열립니다. 평점 열리는 방식에서 마우스 올리기도 켤 수 있습니다."},{build:3593,detail:"만화 관리 메뉴에서 작가·그룹 검색 이름을 누르면 목록에, 옆의 창을 누르면 모아보기 창에 결과를 표시합니다."},{build:3592,detail:"만화 UI 2.0 포스터 아래 작가나 그룹을 누르면 내 보유 작품 모아보기가 바로 열립니다."},{build:3591,detail:"만화 UI 2.0 일반 목록에서 작가와 그룹에 마우스를 올려도 확대되지 않습니다."},{build:3590,detail:'만화 UI 2.0 일반 목록에서 작가와 그룹을 나란히 표시하고 폴더명을 아래 한 줄에 표시합니다.'},{build:3589,detail:'내 보유 작품 모아보기에서도 만화 목록의 표지 비율과 채우기 방식을 사용합니다.'},{build:3588,detail:'만화 목록에서 작가·그룹 내 보유 검색을 선택하면 기존 목록을 유지한 채 작품 모아보기 창이 열립니다.'},{build:3587,detail:'만화 목록에서 작가·그룹 히토미 검색을 누르면 현재 목록을 유지한 채 작품 모아보기 창이 열립니다.'},{build:3586,detail:'만화 가이드에서 눈 효과를 OFF, 배경, 전체 중 하나로 선택할 수 있습니다.'},{build:3585,detail:'다중 선택 아이콘을 중앙에 맞추고 새로 등록한 만화 폴더의 표지를 자동으로 저장합니다.'},{build:3584,detail:'이미지 폴더와 ZIP·CBZ의 변환 설정을 통합했습니다. 원본 그대로 묶거나 이미지 형식, 품질, 크기와 원본 처리 방법을 선택하세요.'},{build:3583,detail:'작품 팝업에서 이미지 변환을 바로 열 수 있습니다. 이미지 폴더는 원본 화질과 회차를 유지해 ZIP 또는 CBZ로 묶을 수 있습니다.'},{build:3582,detail:'이미지 변환 후 원본 유지 또는 삭제를 선택할 수 있습니다. 선택은 다음 변환에도 적용되며, 삭제 전 새 파일을 검증합니다.'},{build:3581,detail:'선택한 만화를 병합하거나 즐겨찾기에 추가·해제하고 한 폴더로 이동하거나 삭제할 수 있습니다. 이미지 변환 용량은 첫 장을 제외하고 최대 두 장으로 예상합니다.'},{build:3580,detail:'이미지 변환 시 저장 폴더를 선택하고 예상 용량을 확인할 수 있습니다. 기본값은 같은 폴더, WebP 품질 60%입니다.'},{build:3579,detail:'만화 다중 선택과 범위 선택, 로컬 ZIP·CBZ 이미지 일괄 변환을 추가했습니다.'},{build:3578,detail:'만화 이미지 삭제 편집 중에는 가이드를 숨기고 편집 종료 후 기존 설정으로 복원합니다.'},{build:3577,detail:'좌우 패널 전환 시 마지막으로 선택한 포스터 크기에 맞춰 한 줄 개수를 조정하고 저장합니다.'},{build:3576,detail:'새로고침 후에도 왼쪽 레일과 오른쪽 사이드의 표시 상태를 유지합니다.'},{build:3575,detail:'세로 화면이나 좌우 패널을 숨긴 가로 화면에서 양쪽 터치 바로 레일과 사이드를 열 수 있습니다.'},{build:3574,detail:'가로 화면에서 좌우 패널을 숨긴 후 마우스를 화면 끝으로 옮기면 해당 패널이 잠시 열립니다.'},{build:3573,detail:'크리스마스 헤더를 작게 또는 크게 선택할 수 있습니다. 작게를 선택하면 높이 76px 전용 그림이 표시됩니다.'},{build:3572,detail:'크리스마스 테마에서 기존 헤더 이미지를 높이 76px로 고정하거나 원본 비율로 표시할 수 있습니다.'},{build:3571,detail:'최신 공지와 이전 업데이트를 온라인에서 갱신하고 저장한 공지는 오프라인에서도 열 수 있습니다.'},{build:3570,detail:'빌드 3569 통합 백업과 히토미 개선 공지를 추가했습니다.'},{build:3569,detail:'원본 영상이 없어도 월드컵 4강 순위와 장면 시간을 복원하고, 영상 등록 후 태그매치 후보와 전적을 다시 연결합니다.'},{build:3568,detail:'만화 폴더 재등록 후 최근·즐겨찾기 복원 오류를 고치고 외부 만화 최근·즐겨찾기와 저장파일 기록을 통합 백업에 추가했습니다.'},{build:3567,detail:'톱니바퀴의 통합 백업으로 개인 기록, 설정, 만화·영상 목록과 작품별 이미지 설정을 한 파일에 저장합니다. 이전 백업 파일도 같은 메뉴에서 복원할 수 있습니다.'},{build:3566,detail:'히토미 작가·그룹 모아보기에서 출처와 제목이 카드 가운데 좁게 잘리던 문제를 수정했습니다.'},{build:3565,detail:'히토미 포스터의 책 아이콘이나 작품 정보의 작가·그룹명을 누르면 지금 선택한 언어로 작품을 모아 봅니다. 뒤로·앞으로 이동할 수 있고 닫으면 기존 목록으로 돌아갑니다.'},{build:3564,detail:'히토미 일반 저장은 실패한 장을 자동으로 재수신합니다. 같은 작품을 다시 저장하면 임시 보관한 장을 이어 쓰고 모두 모인 뒤 파일을 만듭니다.'},{build:3563,detail:'다른 브라우저로 월드컵 전적과 회차별 TOP 4를 옮기고 화면·만화·영상 설정을 선택해 복원할 수 있습니다.'},{build:3562,detail:'파일 백업에 배우 평점·프로필·참고별칭·즐겨찾기·제외 단어와 개인 태그 컬렉션을 추가했습니다.'},{build:3561,detail:'파일 백업에 로컬 만화 마지막 페이지, 영상 이어보기와 재생 횟수, 최근 목록을 추가했습니다.'},{build:3560,detail:'브라우저 간 만화·영상 개인 기록 파일 이전, 복원 미리보기와 중복 보호, 수동 재복원 및 L 관리창 오류 안내 개선'},{build:3559,detail:'3557 업데이트 공지에 컷씬 2.0 최적화 배너를 추가하고 눈 효과 개선 안내를 다듬었습니다.'},{build:3558,detail:'과거 업데이트 공지와 빌드별 수정내역을 외부 파일로 분리하고, 한 번 불러온 기록은 기기에 저장해 다시 볼 수 있도록 개선'}];
+    return [{build:3746,detail:"영상 탭에서 배우·작품 DB를 처음 설치하기 전에 물어봅니다. ‘나중에’를 누르면 이번 실행에서는 설치를 미룹니다. ‘앞으로 묻지 않기’를 체크하고 미룬 경우 옵션의 영상 데이터베이스에서 GitHub 동기화로 설치할 수 있습니다. 이미 설치한 GitHub DB는 자동으로 업데이트됩니다."},{build:3745,detail:"만화와 영상에서 ‘현재 연결된 폴더만 표시’를 따로 설정할 수 있습니다. 연결이 끊긴 영상 폴더는 건너뛰고 나머지 폴더를 갱신합니다. 최신버전 확인 실패 시 서버 오류 내용과 다시 확인 버튼을 표시합니다."},{build:3744,detail:"폴더별로 병합할 때 작품명과 대표번호, 추가번호를 ZIP에 기록합니다. 병합 분리에서 회차별로 복원할 추가번호를 확인할 수 있습니다. 소속을 확인할 수 없는 번호가 있으면 합본을 유지합니다."},{build:3743,detail:"히토미 개별검색 후보에 ‘병합’을 추가했습니다. 현재 작품에 한 편씩 합치고 추가번호를 저장합니다. 보유한 후보의 원본 파일은 유지하며 온라인 후보는 일반 병합과 번역 후 병합을 선택할 수 있습니다."},{build:3742,detail:"히토미 개별정보 검색의 ‘즉시’로 표지 유사도 80% 이상인 후보의 번호를 모두 추가합니다. 대표번호가 없고 한 작품만 일치하면 기존처럼 파일명에 대표번호를 넣습니다. 기존 대표번호와 추가번호는 중복 등록하지 않습니다."},{build:3741,detail:"히토미 개별정보 검색에서 후보 옆 ‘번호’를 누르면 파일명과 대표번호를 유지하고 현재 작품에 추가번호만 저장합니다. 검색창을 열어 둔 채 여러 번호를 차례로 추가할 수 있습니다."},{build:3740,detail:"우측 즐겨찾기에서 자동 등록한 표지는 1폴더, 2폴더 순으로 표시합니다. 직접 추가한 페이지는 기존 페이지 번호를 유지합니다."},{build:3739,detail:"ZIP·CBZ와 로컬 이미지 폴더를 열면 처음 100개 서브폴더의 첫 이미지를 페이지 즐겨찾기에 자동으로 추가합니다. 최상위 이미지는 제외하며, 직접 해제한 폴더는 다시 등록하지 않습니다."},{build:3738,detail:"히토미 개별정보 검색 옆에 ‘즉시’를 추가했습니다. 표지 유사도 80% 이상인 후보가 한 작품이면 파일명에 번호만 추가합니다. 후보가 없거나 여러 작품이면 직접 선택할 수 있습니다."},{build:3737,detail:"보유 작품 병합 시 개별 파일명에서 앞의 작가·그룹과 확장자만 제외합니다. 제목 중간의 히토미 번호와 번역 태그를 유지하고 회차별 번호를 ZIP 내부 목차에도 저장합니다."},{build:3736,detail:"히토미 개별정보 검색에서 표지 비교 해상도를 64×64로 높였습니다. 저장된 표지 크기와 순위 가산점은 유지됩니다."},{build:3735,detail:"히토미 개별정보 검색에서 표지 유사도를 표시하고 후보 순위에 반영합니다. 직접 선택한 작품과 편집 중인 파일명은 유지됩니다."},{build:3734,detail:"창 안에서 드래그를 시작해 바깥에서 놓았을 때 배경 클릭으로 처리되어 창이 닫히는 문제를 수정했습니다."},{build:3733,detail:"병합 분리 시 서브폴더명에서 정렬 순번을 뺀 이름을 사용합니다. 앞에 작가·그룹명이 없으면 외전과 특별편에도 합본의 작가·그룹명을 붙입니다."},{build:3732,detail:"병합 분리 시 話1~3처럼 회차 단위가 앞에 오거나 번역 태그가 붙은 합본에서도 같은 시리즈의 개별 ZIP 파일명에 작가·그룹명을 복원합니다."},{build:3731,detail:"보유 작품 병합 순서 확인창에서 회차별 서브폴더 제목과 예상 통합 제목을 바로 수정할 수 있습니다. 실제 저장할 ZIP·CBZ 파일명을 미리 확인할 수 있습니다."},{build:3730,detail:"만화 포스터 3종에서 표지에 마우스를 0.5초 올리면 전체 제목이 표시됩니다. 긴 제목은 가운데를 줄여 마지막 회차나 권수를 확인할 수 있습니다."},{build:3729,detail:"보유 작품 병합 순서 확인창에서 압축파일 안의 서브폴더 제목을 회차별로 편집할 수 있습니다. 수정한 제목은 순서를 바꿔도 해당 회차를 따라가며 대표 파일명은 유지됩니다."},{build:3728,detail:"책장모드 나무 무늬에서 오른쪽 옵션 제목과 선택되지 않은 버튼의 글자색과 그림자를 왼쪽 레일의 글자 대비 설정에 맞췄습니다."},{build:3727,detail:"폭죽쇼 첫 인사를 ‘지난 한 해 정말 수고많으셨습니다.’로 수정했습니다."},{build:3726,detail:"만화 책장모드의 나무·다크·라이트 무늬에서 사이드 메뉴의 옵션 묶음 배경을 투명하게 바꾸고 테두리만 남겼습니다. 버튼 색은 그대로 유지합니다."},{build:3725,detail:"히토미 개별검색에서 [이름] 형식은 작가와 그룹을 각각 검색합니다. 같은 작품번호는 후보에 한 번만 표시합니다."},{build:3724,detail:"히토미 개별정보 검색에서 한 작품만 열어도 현재 작품 삭제를 사용할 수 있습니다. 삭제하면 검색창이 닫히고 작품목록이 갱신됩니다."},{build:3723,detail:"히토미 개별검색에서 작가·그룹도 반영을 누르면 선택한 후보에 없는 작가나 그룹은 미정으로 표시합니다."},{build:3722,detail:"히토미 연속 개별검색에서 패스 옆의 현재 작품 삭제를 누르면 목록에서만 삭제하거나 원본 ZIP·CBZ까지 삭제할 수 있습니다. 삭제를 마치면 다음 작품으로 넘어갑니다."},{build:3721,detail:"만화 다중 선택에서 히토미 개별정보 검색을 열면 파일명 변경 또는 패스로 다음 작품을 이어서 검토할 수 있습니다. 검색 후보는 한국어와 일본어만 표시합니다."},{build:3720,detail:"내 만화의 작가·그룹 이름은 띄어쓰기와 대소문자가 달라도 함께 검색됩니다. 왼쪽 목록에서는 한 줄로 모아 보유 작품 수를 합산합니다."},{build:3719,detail:"두 작품 뷰어의 페이지 편집에서 상대편 이미지를 현재 장 앞뒤에 삽입하거나 현재 장을 삭제할 수 있습니다. 비교창에서 작품별 실행 취소와 다시 실행을 지원합니다."},{build:3718,detail:"두 작품 뷰어에서 편집한 장을 기존 ZIP·CBZ 또는 이미지 폴더의 원본 파일에 저장할 수 있습니다. 저장할 작품과 페이지를 확인한 뒤 진행하세요."},{build:3717,detail:"두 작품 뷰어에서 같은 위치를 도장으로 복사하거나 현재 장 전체를 교체할 수 있습니다. 큰 이미지 해상도에 맞춰 작업하고 PNG 한 장 또는 작품의 전체 이미지가 담긴 새 압축파일을 저장합니다."},{build:3716,detail:"작품목록에서 두 작품을 선택하면 하단의 두 작품 뷰어로 나란히 볼 수 있습니다. 첫 번째 선택은 왼쪽, 두 번째 선택은 오른쪽에 열리고 닫은 뒤에도 선택이 유지됩니다."},{build:3715,detail:"히토미 개별정보 검색의 후보 목록 높이를 80px 늘려 기본 크기에서 세 줄까지 한눈에 볼 수 있습니다."},{build:3714,detail:"히토미 개별정보 검색에서 각 후보를 온라인 뷰어로 열거나 다운로드할 수 있습니다. 후보별 뷰어와 저장 버튼은 파일명 변경 대상과 편집 내용을 그대로 유지합니다."},{build:3713,detail:"히토미 개별정보 검색에서 현재 ZIP·CBZ와 오른쪽 후보를 두 작품 비교로 나란히 볼 수 있습니다. 각 작품의 페이지를 따로 맞춘 뒤 양쪽을 함께 넘길 수 있습니다."},{build:3712,detail:"히토미 개별정보 검색에서 언어별 제목을 따로 비교하고 1과 01을 같은 권수로 인식합니다. 후보를 선택한 뒤 한글 제목을 파일명에 반영하거나 원래 제목으로 되돌릴 수 있습니다."},{build:3711,detail:"히토미 개별정보 검색의 파일명 변경에 기존 실제 ZIP·CBZ 파일 변경 확인창을 연결했습니다. 폴더 쓰기 권한이 있으면 추가 요청 없이 진행하고, 권한이 필요할 때만 진행 버튼에서 브라우저에 요청합니다."},{build:3710,detail:"화이트·크리스마스·2027 테마에서 히토미 검색 제목, 출처와 언어, 검색 상태, 결과 없음 및 오류 안내의 글자 대비를 높였습니다. 긴 상태 문구는 화면 폭에 맞춰 줄바꿈합니다."},{build:3709,detail:"히토미 개별정보 검색에서 변경 확정을 누르면 바로 폴더 쓰기 권한을 요청하도록 수정했습니다. 검색 후보의 표지와 글자가 다음 줄에 겹치지 않도록 목록 높이도 조정했습니다."},{build:3708,detail:"히토미 일반 저장에서 실패한 페이지만 최대 5회 재수신합니다. 만화 ZIP·CBZ 포스터 메뉴에 히토미 개별정보 검색을 추가했습니다. 현재 작품과 검색 후보의 표지·제목·작가·그룹을 비교한 후, 선택한 번호를 넣어 실제 파일명을 변경할 수 있습니다."},{build:3707,detail:"새해 폭죽 3번 기억의 별빛을 14초, 6번 새해의 축복을 15초로 조정했습니다. 히토미 온라인에서 저장을 마친 작품은 폴더 전체 검색 없이 보유중으로 표시합니다. 등록된 만화 폴더 안에 저장하면 해당 작품도 목록에 바로 추가됩니다."},{build:3706,detail:"한국 시간 2027년 2월 1일 0시부터 새해 폭죽쇼가 자동 재생되지 않습니다. 공용 설정의 폭죽쇼 보기로는 계속 재생할 수 있습니다."},{build:3705,detail:"업데이트 후 웹뷰어를 처음 열면 새해 불꽃쇼가 한 번 나옵니다. 한국 시간 12월 31일 23시 59분부터 1월 1일 0시 1분 직전까지 웹뷰어를 열어 두면 한 번 더 재생됩니다. 두 시점이 겹치면 한 번만 나옵니다."},{build:3704,detail:"2번 불꽃쇼를 9초로 단축했습니다. 4번은 하트가 4초 먼저 피어나고 모양이 완성된 뒤 소원 문구가 나옵니다. 무작위로 등장하던 양 불꽃을 제거했습니다."},{build:3703,detail:"새해 불꽃쇼가 일곱 장면으로 이어집니다. 4번은 보랏빛에서 분홍빛으로 피어나는 하트, 5번은 황금빛 폭포 뒤에 온 하늘이 붉게 물드는 불꽃입니다."},{build:3702,detail:"2027년 테마에서 창 맨 위 제목 표시줄이 만화·영상 탭의 배경색을 따라가도록 수정했습니다."},{build:3701,detail:"2027년 테마 헤더에 색동저고리를 입은 아기 양과 복건을 쓴 고양이, 한 쌍의 복주머니를 담았습니다."},{build:3700,detail:"히토미 작가·그룹 모아보기 상단에서 언어를 바꿀 수 있습니다. 처음 검색한 목록과 언어, 스크롤 위치는 그대로 유지됩니다."},{build:3699,detail:"만화 레일의 작가 검색 아이콘과 제목을 라이브러리와 같은 왼쪽 기준선에 맞췄습니다."},{build:3698,detail:"작가 검색 접기 버튼을 폭 조절과 OR/AND 버튼 오른쪽 끝으로 옮겼습니다."},{build:3697,detail:"UI 2.0 만화 레일에서 폭 조절과 OR/AND 버튼을 작가 검색 오른쪽으로 옮겨 한 줄로 합쳤습니다."},{build:3696,detail:"2027 테마의 새해 기본 배경을 연분홍 계열로 통일하고 목록 상단 아이콘을 로즈 브라운으로 바꿨습니다."},{build:3695,detail:"2027 테마에 매화 연분홍 레일과 웜 화이트 작품 영역, 버건디 선택 버튼을 적용했습니다. 만화와 영상의 배경색을 따로 저장하고 새해 기본으로 복원할 수 있습니다."},{build:3694,detail:"책장 상단 메뉴의 색과 무늬를 좌우 레일에 맞추고 아래쪽에 얕은 그림자를 넣었습니다."},{build:3693,detail:"책장에서 포스터 폴더명을 표시하거나 숨길 때 표지 행과 선반 간격을 함께 다시 계산하고 보고 있던 줄을 유지합니다."},{build:3692,detail:"책장에 따뜻한 선반 조명과 월넛 색상 버튼을 적용하고 오른쪽 설정을 항목별로 묶었습니다. 표지 하단에 제목과 즐겨찾기를 표시하고 읽음 표시와 매칭 버튼을 숨겼습니다."},{build:3691,detail:"다크·라이트 책장 중앙의 무늬를 양쪽 레일과 바깥 테두리, 상단 메뉴에 이어서 표시합니다."},{build:3690,detail:"다크·라이트 책장 상단의 겹친 선을 제거하고 메뉴, 양쪽 사이드와 제목 색상을 무늬에 맞췄습니다."},{build:3689,detail:"만화 사이드 설정에 책장모드 무늬 선택 추가 · 나무, 다크, 라이트 선택 및 자동 저장"},{build:3688,detail:"공용 설정의 테마에 2027년을 추가했습니다. UI 2.0에서 아기 양과 매화가 있는 새해 헤더를 볼 수 있습니다."},{build:3687,detail:"만화 가이드 · 점톤, 노이즈, 눈 효과, 넘김 소리는 클릭으로 켜고 끕니다. 0.6초 누르거나 우클릭하면 세부 설정이 열립니다."},{build:3686,detail:"만화 가이드 · 화면 보정과 작품별 저장값을 함께 지우는 버튼 이름을 ‘효과초기화’로 변경했습니다."},{build:3685,detail:"만화 가이드 · 펼침 바로 오른쪽에 가로 분할, 넘김 효과, 자동 넘김을 배치했습니다. 시간과 속도는 툴팁과 설정 메뉴에서 확인할 수 있습니다."},{build:3684,detail:"만화 가이드 · 가로 분할, 넘김 효과, 자동 넘김을 아이콘 3개로 정리했습니다. 클릭으로 켜고 끄며, 0.6초 누르거나 우클릭하면 분할 방향을 바꾸거나 설정을 열 수 있습니다."},{build:3683,detail:"새해 폭죽쇼 · 불씨에 빛 번짐과 연기를 더하고, 꼬리가 가늘어지며 흩어지도록 바꿨습니다."},{build:3682,detail:"새해 폭죽쇼 · 여섯 가지 테마 모두 한강 야경을 사용합니다. 새 강변에 맞춰 폭죽과 분수의 발사 위치, 물에 비치는 불빛을 조정했습니다."},{build:3681,detail:"새해 폭죽쇼 · 한강의 황금 새해 테마에 가로형 고화질 야경을 적용하고 강물 반사 위치를 맞췄습니다."},{build:3680,detail:"새해 폭죽쇼 · 여섯 번째 테마 ‘한강의 황금 새해’ 추가. 금빛과 보랏빛 불꽃 뒤로 2027과 Happy New Year가 강물에 비칩니다."},{build:3679,detail:"새해 폭죽쇼 · 첫 대폭발의 바깥 불꽃이 화면 모서리를 넘어 퍼지도록 확대했습니다."},{build:3678,detail:"새해 폭죽쇼 · 발사음과 불꽃 모양별 효과음 5종을 내장하고 연발 음량을 조절했습니다."},{build:3677,detail:"새해 폭죽쇼 · 대폭발, 삼단 분수, 황금 폭포, 피날레 추가. 계속 보기로 5개 테마 순환, 테마마다 붉은 양 등장 확률 30%"},{build:3676,detail:"새해 폭죽쇼 · 폭죽이 터질 때마다 세 가지 효과음 중 하나를 무작위로 재생"},{build:3675,detail:"2027 새해 폭죽쇼 · 16초 공연마다 30% 확률로 금빛 뿔의 붉은 양 폭죽 등장"},{build:3674,detail:"2027 새해 폭죽쇼 · 계속 보기, 폭죽 효과음과 음량 조절 추가"},{build:3673,detail:"2027 새해 폭죽쇼 · 공용 설정에서 재생, 한국 시간 새해 카운트다운과 1월 1일 한 번 자동 재생"},{build:3672,detail:"만화 화면 보정 가이드 · 색감 옆에 흑백 전환 아이콘 추가, 작품별 효과고정 및 효과해제 지원"},{build:3671,detail:"만화 포스터 목록 · 스크롤 시 카드 재사용과 행 교체 최적화"},{build:3670,detail:"캐릭터 추출 · 브러시와 올가미로 선택한 영역의 경계만 AI로 보정"},{build:3669,detail:"캐릭터 추출 · 로컬 모듈이 없으면 GitHub에서 자동으로 받아 검증 후 브라우저에 저장"},{build:3668,detail:"캐릭터 추출 편집기 외부화 · 원본 영역 자동 분석, AI 클릭 추가·제거, 브러시 보정 및 투명 PNG"},{build:3667,detail:"크리스마스 테마 · 만화뷰 가이드에서 크리스마스 배경·반투명·흰색·검정 전환"},{build:3666,detail:"만화뷰 가이드 · 점톤과 노이즈 농도를 설정창 하단 슬라이더에서 1% 단위로 조절"},{build:3665,detail:"만화뷰 가이드 1.0 · 하단 삭제·표지·즐겨찾기·편집 버튼을 상단 크기에 맞춤"},{build:3664,detail:"만화 넘김소리 설정 · 소리 목록 아래에 볼륨 슬라이더와 현재 퍼센트 표시"},{build:3663,detail:"만화 설정 · UI 스타일 아래에서 만화뷰 가이드 1.0과 2.0을 전체 UI와 별도로 선택하고 저장"},{build:3662,detail:"UI 2.0 · 만화 가이드를 약 1.3배로 조정하고 하단 삭제·표지·즐겨찾기·편집 버튼의 크기와 테마를 가이드에 맞춤"},{build:3661,detail:"만화 펼침 · 클릭과 드래그를 항상 함께 사용하고 UI 2.0의 만화 가이드 버튼과 글자 확대"},{build:3660,detail:"만화 가이드 · 가로와 펼침에서 넘김 효과 시간을 항상 초 단위로 표시하고 편집뷰·즐겨찾기뷰·캐릭터의 개별 테두리 제거"},{build:3659,detail:"만화 세로뷰 · 자동스크롤 버튼을 종이와 손가락 아이콘으로 변경"},{build:3658,detail:"만화 화면 보정 · 한장 그림자 버튼을 사진과 그림자 아이콘으로 변경"},{build:3657,detail:"만화 화면 보정 · 선명도와 한장 그림자 바로 켜기·끄기, 선택 메뉴와 점톤·노이즈·넘김소리 세부 설정 통합"},{build:3656,detail:"만화 화면 보정 가이드 · 아이콘과 설정값의 가로 정렬, 드롭다운 화살표 및 선택 영역 복구"},{build:3655,detail:"만화 화면 보정 가이드 · 디밍, 대비, 배경화면, 밝기, 색감, 연필, 선명도, 넘김소리, 눈 효과, 점톤, 노이즈를 아이콘과 현재 설정값으로 표시"},{build:3654,detail:"만화 상단 가이드 · 편집뷰는 그리드와 연필, 즐겨찾기뷰는 펼친 책과 하트 아이콘으로 표시"},{build:3653,detail:"만화 목록 · 창 복귀와 스크롤 후 마우스를 움직일 때 정보창 표시, 예비 행 한 줄씩 보충, 창 전환과 첫 입력 진단 추가"},{build:3652,detail:"만화 목록 · 준비된 표지 행 유지, 스크롤 여유 구간에 예비 행 보충, 뷰어 복귀 시 정보창 자동 표시 억제"},{build:3651,detail:"만화 목록 · 스크롤 중 표지 정보 표시 보류, 뷰어 복귀 시 기존 카드와 목록 위치 유지"},{build:3650,detail:"만화 컷씬 옵션을 가이드로 이동하고 화이트 테마 적용"},{build:3649,detail:"만화 가이드 · 이미지 삭제 버튼과 페이지 번호 표시 메뉴 제거, 페이지 번호 항상 표시"},{build:3648,detail:"만화 뷰어 · 가이드 제목 유지, 우측 상단에 작품명 없이 페이지 표시"},{build:3647,detail:"만화 가이드 · 자동번역저장과 도장 버튼 제거, 자동스크롤·자동컷씬·자동넘김 아이콘 통일"},{build:3646,detail:"만화 가로·펼침 · 접힌 모서리 아이콘 두 개로 넘김 방향 선택 및 효과 해제"},{build:3645,detail:"만화 가이드 · 페이지 표시 옆에 고정 체크상자, 해상도 오른쪽에 닫기 버튼 배치"},{build:3644,detail:"만화 뷰어 · 상단 현재 페이지 숫자를 눌러 입력하면 마지막 입력 1초 후 이동"},{build:3643,detail:"만화 상단 가이드 · 페이지 화살표 제거, 이전·다음 파일과 폴더 이동 아이콘 적용"},{build:3642,detail:"가로와 펼침의 페이지 넘김 효과를 공통 아이콘으로 켜고 끄기 · 모드별 설정 유지"},{build:3641,detail:"가로 나눔 · 먼저 볼 절반을 선택하고 다시 누르면 해제"},{build:3640,detail:"만화 뷰어 상단 가이드 · 가로, 세로, 컷씬, 펼침을 아이콘으로 표시"},{build:3639,detail:"만화 포스터 스크롤 · 표지 행과 페이지 수를 화면 갱신에 맞춰 반영하고 제목 너비를 재사용"},{build:3638,detail:"포스터 파일 읽기와 이미지 디코딩을 별도 작업으로 분리 · 스크롤 중 배치 재계산 감소"},{build:3637,detail:"포스터 3종 · 진행 방향 96장과 반대 방향 24장 선행 준비 및 가까운 카드 순차 생성"},{build:3636,detail:"내보유 만화 표지 자동 최적화 · 세로형 250px, 가로형 520px, WebP 60%"},{build:3635,detail:"포스터 목록 이탈 시 대기 작업 정리 · 저장 장수 묶음 조회"},{build:3634,detail:"포스터 화면 우선 로딩 · 장수 조회 분리 및 표지 대기 진단"},{build:3633,detail:"포스터 3종 스크롤 최적화 · 제목과 태그 배치 시 화면 재계산 감소"},{build:3632,detail:"포스터 제목 끝 즐겨찾기 버튼 및 포스터+제목 상시 표시 모드 추가"},{build:3631,detail:"태그 목록 내보유·외부만화 전환 및 체크 색상 안내"},{build:3630,detail:"히토미 온라인 검색 태그의 성별을 태그명 뒤에 ♀·♂로 표시"},{build:3629,detail:"내용 미리보기에서 일반 페이지 전체 표시 및 긴 웹툰 상단 맞춤"},{build:3628,detail:"내용 미리보기 세로 320px 및 포스터 비율 적용"},{build:3627,detail:"내용 미리보기를 작품목록 전체 폭에 맞추고 페이지 너비 320px, 높이 최대 480px로 조정"},{build:3626,detail:"검색 결과에서 ZIP·CBZ 파일명에 대표번호 추가"},{build:3625,detail:"새로고침 시 작품 정보·내용 미리보기 옵션 상태 동기화"},{build:3624,detail:"내용 미리보기 이미지 cover 적용"},{build:3623,detail:"태그에 맞춘 정보창과 포스터 크기 내용 미리보기, 이전·다음 페이지 이동"},{build:3622,detail:"만화 UI 2.0 내용 미리보기와 페이지 바로 열기"},{build:3621,detail:"웹툰 시작 이미지 배치 직후 첫 컷 검사 및 분석·합성 시간 진단"},{build:3620,detail:"웹툰 컷씬 시작 페이지 우선 처리 및 첫 컷 표시 후 부가 UI 구성"},{build:3619,detail:"목록 크기·위치 캐시, 마우스 누름 시 시작 이미지 준비, ZIP 검증 병렬화 및 초기 긴 프레임 진단"},{build:3618,detail:"첫 장 우선 표시, 눈 효과 계산 보류, 가로뷰 부가 패널 지연 구성과 비동기 표시 진단"},{build:3617,detail:"ZIP 핸들과 검증한 페이지 목록 재사용, 시작 이미지 선행 디코딩, 첫 표시 시점별 진단 20건"},{build:3616,detail:"만화 시작 이미지 우선 읽기, ZIP 방향 기억, 포스터 미리 읽기와 이어보기 병렬 조회"},{build:3615,detail:"만화 뷰어 실행 진단에서 부가 UI 5개를 선택해 첫 화면 표시 시간을 비교할 수 있습니다."},{build:3614,detail:"만화 뷰어 실행 진단에 긴 작업별 함수, 호출 위치와 강제 레이아웃 시간을 추가했습니다."},{build:3613,detail:"만화 뷰어 실행 진단에 파일 경로·DB·페이지 읽기·메인 스레드 세부 측정을 추가했습니다."},{build:3612,detail:"만화 뷰어 실행 진단에서 작품을 클릭한 뒤 첫 화면이 보일 때까지 구간별 소요 시간을 확인할 수 있습니다."},{build:3611,detail:"작품 정보 미리보기의 대기 시간을 없애고 0.3초 페이드인과 페이드아웃을 적용했습니다."},{build:3610,detail:"포스터+정보는 마우스를 올린 작품만 즉시 생성하고 0.3초 페이드 효과와 태그 배치 캐시를 유지합니다."},{build:3609,detail:"포스터 모드에서 제목과 페이지 수, 평점, 즐겨찾기, 메뉴가 0.3초 동안 부드럽게 나타나고 사라집니다."},{build:3608,detail:"포스터+정보에서 작가·그룹·태그·보기·메뉴 위로 마우스를 옮겨도 표지 확대가 유지됩니다."},{build:3607,detail:"포스터+정보에서 작가·그룹·태그와 버튼에 마우스를 올려도 테두리와 글자색, 배경색이 바뀌지 않습니다."},{build:3606,detail:"포스터+정보에서 화면 주변의 정보를 미리 준비하고, 마우스를 올리거나 벗어나면 0.3초 동안 부드럽게 전환합니다."},{build:3605,detail:"포스터에서 작가·그룹·태그 모아보기를 닫은 뒤 평점과 즐겨찾기가 남는 현상을 수정했습니다."},{build:3604,detail:"좌우 패널 슬라이드 바에 테두리만 남기고 배경을 투명하게 변경했습니다."},{build:3603,detail:"좌우 패널을 모두 숨긴 경우에만 상단 패널 숨기기 아이콘이 활성화됩니다."},{build:3602,detail:"포스터+정보 모드에서 마우스를 올리면 제목과 태그가 즉시 표시됩니다."},{build:3601,detail:"리스트 모드를 작품 정보 미리보기 바로 위로 옮기고 세 버튼을 한 줄에 하나씩 배치했습니다."},{build:3600,detail:"포스터+정보 모드에서 표지 위 태그를 누르면 같은 태그의 보유 작품을 모아봅니다. +숫자를 누르면 전체 태그가 열립니다."},{build:3599,detail:"포스터 모드에서 마우스를 올릴 때만 일반 리스트와 같은 스타일로 페이지 수를 표시합니다."},{build:3598,detail:"포스터 모드에 페이지 수를 표시하고 작품 정보 미리보기에 전체 폴더 경로나 폴더명을 표시합니다."},{build:3597,detail:"만화 UI 2.0 설정의 리스트 모드에서 일반 리스트와 포스터 모드를 선택할 수 있습니다."},{build:3596,detail:"작품 정보창이 0.2초 후 열립니다. 배경에 투명도를 주고 태그는 ♀·♂로, 버튼은 보기·메뉴로 표시합니다."},{build:3595,detail:"만화 UI 2.0 일반 목록에서 포스터 위에 마우스를 올리면 작품 정보가 표시됩니다. 태그를 누르면 같은 태그의 보유 작품을 모아 봅니다."},{build:3594,detail:"만화 포스터 평점은 기본적으로 클릭으로 열립니다. 평점 열리는 방식에서 마우스 올리기도 켤 수 있습니다."},{build:3593,detail:"만화 관리 메뉴에서 작가·그룹 검색 이름을 누르면 목록에, 옆의 창을 누르면 모아보기 창에 결과를 표시합니다."},{build:3592,detail:"만화 UI 2.0 포스터 아래 작가나 그룹을 누르면 내 보유 작품 모아보기가 바로 열립니다."},{build:3591,detail:"만화 UI 2.0 일반 목록에서 작가와 그룹에 마우스를 올려도 확대되지 않습니다."},{build:3590,detail:'만화 UI 2.0 일반 목록에서 작가와 그룹을 나란히 표시하고 폴더명을 아래 한 줄에 표시합니다.'},{build:3589,detail:'내 보유 작품 모아보기에서도 만화 목록의 표지 비율과 채우기 방식을 사용합니다.'},{build:3588,detail:'만화 목록에서 작가·그룹 내 보유 검색을 선택하면 기존 목록을 유지한 채 작품 모아보기 창이 열립니다.'},{build:3587,detail:'만화 목록에서 작가·그룹 히토미 검색을 누르면 현재 목록을 유지한 채 작품 모아보기 창이 열립니다.'},{build:3586,detail:'만화 가이드에서 눈 효과를 OFF, 배경, 전체 중 하나로 선택할 수 있습니다.'},{build:3585,detail:'다중 선택 아이콘을 중앙에 맞추고 새로 등록한 만화 폴더의 표지를 자동으로 저장합니다.'},{build:3584,detail:'이미지 폴더와 ZIP·CBZ의 변환 설정을 통합했습니다. 원본 그대로 묶거나 이미지 형식, 품질, 크기와 원본 처리 방법을 선택하세요.'},{build:3583,detail:'작품 팝업에서 이미지 변환을 바로 열 수 있습니다. 이미지 폴더는 원본 화질과 회차를 유지해 ZIP 또는 CBZ로 묶을 수 있습니다.'},{build:3582,detail:'이미지 변환 후 원본 유지 또는 삭제를 선택할 수 있습니다. 선택은 다음 변환에도 적용되며, 삭제 전 새 파일을 검증합니다.'},{build:3581,detail:'선택한 만화를 병합하거나 즐겨찾기에 추가·해제하고 한 폴더로 이동하거나 삭제할 수 있습니다. 이미지 변환 용량은 첫 장을 제외하고 최대 두 장으로 예상합니다.'},{build:3580,detail:'이미지 변환 시 저장 폴더를 선택하고 예상 용량을 확인할 수 있습니다. 기본값은 같은 폴더, WebP 품질 60%입니다.'},{build:3579,detail:'만화 다중 선택과 범위 선택, 로컬 ZIP·CBZ 이미지 일괄 변환을 추가했습니다.'},{build:3578,detail:'만화 이미지 삭제 편집 중에는 가이드를 숨기고 편집 종료 후 기존 설정으로 복원합니다.'},{build:3577,detail:'좌우 패널 전환 시 마지막으로 선택한 포스터 크기에 맞춰 한 줄 개수를 조정하고 저장합니다.'},{build:3576,detail:'새로고침 후에도 왼쪽 레일과 오른쪽 사이드의 표시 상태를 유지합니다.'},{build:3575,detail:'세로 화면이나 좌우 패널을 숨긴 가로 화면에서 양쪽 터치 바로 레일과 사이드를 열 수 있습니다.'},{build:3574,detail:'가로 화면에서 좌우 패널을 숨긴 후 마우스를 화면 끝으로 옮기면 해당 패널이 잠시 열립니다.'},{build:3573,detail:'크리스마스 헤더를 작게 또는 크게 선택할 수 있습니다. 작게를 선택하면 높이 76px 전용 그림이 표시됩니다.'},{build:3572,detail:'크리스마스 테마에서 기존 헤더 이미지를 높이 76px로 고정하거나 원본 비율로 표시할 수 있습니다.'},{build:3571,detail:'최신 공지와 이전 업데이트를 온라인에서 갱신하고 저장한 공지는 오프라인에서도 열 수 있습니다.'},{build:3570,detail:'빌드 3569 통합 백업과 히토미 개선 공지를 추가했습니다.'},{build:3569,detail:'원본 영상이 없어도 월드컵 4강 순위와 장면 시간을 복원하고, 영상 등록 후 태그매치 후보와 전적을 다시 연결합니다.'},{build:3568,detail:'만화 폴더 재등록 후 최근·즐겨찾기 복원 오류를 고치고 외부 만화 최근·즐겨찾기와 저장파일 기록을 통합 백업에 추가했습니다.'},{build:3567,detail:'톱니바퀴의 통합 백업으로 개인 기록, 설정, 만화·영상 목록과 작품별 이미지 설정을 한 파일에 저장합니다. 이전 백업 파일도 같은 메뉴에서 복원할 수 있습니다.'},{build:3566,detail:'히토미 작가·그룹 모아보기에서 출처와 제목이 카드 가운데 좁게 잘리던 문제를 수정했습니다.'},{build:3565,detail:'히토미 포스터의 책 아이콘이나 작품 정보의 작가·그룹명을 누르면 지금 선택한 언어로 작품을 모아 봅니다. 뒤로·앞으로 이동할 수 있고 닫으면 기존 목록으로 돌아갑니다.'},{build:3564,detail:'히토미 일반 저장은 실패한 장을 자동으로 재수신합니다. 같은 작품을 다시 저장하면 임시 보관한 장을 이어 쓰고 모두 모인 뒤 파일을 만듭니다.'},{build:3563,detail:'다른 브라우저로 월드컵 전적과 회차별 TOP 4를 옮기고 화면·만화·영상 설정을 선택해 복원할 수 있습니다.'},{build:3562,detail:'파일 백업에 배우 평점·프로필·참고별칭·즐겨찾기·제외 단어와 개인 태그 컬렉션을 추가했습니다.'},{build:3561,detail:'파일 백업에 로컬 만화 마지막 페이지, 영상 이어보기와 재생 횟수, 최근 목록을 추가했습니다.'},{build:3560,detail:'브라우저 간 만화·영상 개인 기록 파일 이전, 복원 미리보기와 중복 보호, 수동 재복원 및 L 관리창 오류 안내 개선'},{build:3559,detail:'3557 업데이트 공지에 컷씬 2.0 최적화 배너를 추가하고 눈 효과 개선 안내를 다듬었습니다.'},{build:3558,detail:'과거 업데이트 공지와 빌드별 수정내역을 외부 파일로 분리하고, 한 번 불러온 기록은 기기에 저장해 다시 볼 수 있도록 개선'}];
   }
   let viewerExternalChangeLogV2397=null;
   function parseViewerExternalChangeLogV2397(source){
@@ -175042,7 +175411,7 @@ init();
   if(css && css.parentElement!==document.head)document.head.appendChild(css);
   const history=[];
   let current=0,visible=false,autoScheduled=false,touchStartX=null,touchStartY=null,restoreFocus=null;
-  const build=Number(window.viewerCurrentHtmlBuildV789)||3744;
+  const build=Number(window.viewerCurrentHtmlBuildV789)||3746;
   const cacheKey='update-history-v3571-'+build;
   const url='https://raw.githubusercontent.com/darkmons77-gif/webviewer-data/main/data/UpdateHistory.json';
   function parse(raw){
@@ -177032,11 +177401,11 @@ if(!hadSnapshot&&typeof idbGetComic==='function')void idbGetComic(KEY).then(data
     if(dirty||!entriesRef||groupingTokenV1954()!==groupingRevisionsV1954)return false;
     if((window.ComicZipInnerChaptersV1202?.revision||0)!==zipRevision ||
        (window.ComicFsChaptersV1204?.revision||0)!==fsRevision)return false;
-    return typeof wtGetEntriesCached==='function' && wtGetEntriesCached(false)===entriesRef;
+    return typeof wtGetEntriesCached==='function' && window.WVConnected3745.view('comic',wtGetEntriesCached(false))===entriesRef;
   }
   const compare=(a,b)=>a.name.localeCompare(b.name,'ko',{numeric:true,sensitivity:'base'})||a.key.localeCompare(b.key);
   function build(){
-    const raw=typeof wtGetEntriesCached==='function'?(wtGetEntriesCached(false)||[]):[];
+    const raw=typeof wtGetEntriesCached==='function'?(window.WVConnected3745.view('comic',wtGetEntriesCached(false))||[]):[];
     const api=window.ComicZipChaptersV1177;
     const projected=api?.project?.(raw)||raw;
     const zRev=window.ComicZipInnerChaptersV1202?.revision||0;
@@ -183507,7 +183876,7 @@ const related3565=(()=>{
    try{
      await new Promise(r=>setTimeout(window.__wvTimer3617(r,"setTimeout r",180014),0));
      if(ctrl.signal.aborted)return;
-     const rows=wtGetEntriesCached(false),source=[],tag=frame.kind==='tag'?frame.name.trim().toLocaleLowerCase():'';
+     const rows=window.WVConnected3745.view('comic',wtGetEntriesCached(false)),source=[],tag=frame.kind==='tag'?frame.name.trim().toLocaleLowerCase():'';
      const api=window.ComicHitomiOwnedTagsV2197;
      if(tag)await api?.ready;
      let tick=performance.now();
@@ -186988,7 +187357,7 @@ window.ComicUnifiedLibraryV1610=(()=>{'use strict';
  function tierRestore2675(){try{const v=JSON.parse(localStorage.getItem(tierKey2675));const seen=new Set();if(!v||!tierNames2675.every(t=>Array.isArray(v[t])))return null;for(const t of tierNames2675)for(const w of v[t]){if(!w||typeof w.path!=='string'||!w.path||w.key!==w.path||typeof w.title!=='string'||seen.has(w.key))return null;seen.add(w.key);}return v;}catch(_){return null;}}
  function tierSave2675(){try{localStorage.setItem(tierKey2675,JSON.stringify(tierBoard2675));tierStorageError2675=false;}catch(_){tierStorageError2675=true;}tierCount2675();}
  function tierSeed2675(){const out=tierBlank2675();for(const [path,row] of tierOwned2675){const t=tierScores2675.get(Math.round(row.score*2)/2);if(t)out[t].push({key:path,path,title:row.title});}return out;}
- function tierRows2675(){return tierNames2675.flatMap(t=>(tierBoard2675?.[t]||[]).map(w=>{const row=tierOwned2675.get(w.path);return {...(row||{site:'내 만화',id:w.path,title:w.title,missing:true,score:0}),tier:t};}));}
+ function tierRows2675(){return tierNames2675.flatMap(t=>(tierBoard2675?.[t]||[]).filter(w=>window.WVConnected3745.visible('comic',{value:w.path})).map(w=>{const row=tierOwned2675.get(w.path);return {...(row||{site:'내 만화',id:w.path,title:w.title,missing:true,score:0}),tier:t};}));}
  async function tierLoad2675(layer,epoch,reset=false){
    if(typeof preloadWebtoonListFromIndexedDb==='function'&&!_webtoonListLoaded)await preloadWebtoonListFromIndexedDb();
    if(screen!==layer||generation!==epoch)return;
@@ -187034,7 +187403,7 @@ window.ComicUnifiedLibraryV1610=(()=>{'use strict';
    (pop.querySelector('button:not(:disabled),select')||pop).focus({preventScroll:true});
  }
  function tierStop2675(){tierClosePopup2676();tierObserver2675?.disconnect();tierObserver2675=null;tierFinish2675(null,false);}
- function tierUpdateLabels2675(){for(const r of screen?.querySelectorAll('.wvTierRow2675')||[]){const n=tierBoard2675?.[r.dataset.tier]?.length||0;r.querySelector('.wvTierCount2675').textContent=n+'개';}}
+ function tierUpdateLabels2675(){for(const r of screen?.querySelectorAll('.wvTierRow2675')||[]){const n=tierBoard2675?.[r.dataset.tier]?.filter(w=>window.WVConnected3745.visible('comic',{value:w.path})).length||0;r.querySelector('.wvTierCount2675').textContent=n+'개';}}
  function tierTarget2675(x,y){const n=document.elementFromPoint(x,y),r=n?.closest('.wvTierRow2675');if(!r||!screen?.contains(r))return null;const c=n.closest('.wvTierCard2675');if(c){const b=c.getBoundingClientRect(),after=x>b.left+b.width/2;return {t:r.dataset.tier,before:after?c.nextElementSibling?.dataset.tierId||null:c.dataset.tierId,node:c,after};}return {t:r.dataset.tier,before:null,node:r,after:false};}
  function tierMark2675(){if(!tierDrag2675?.active)return;for(const n of screen.querySelectorAll('.wvTierBefore2675,.wvTierAfter2675,.wvTierTarget2675'))n.classList.remove('wvTierBefore2675','wvTierAfter2675','wvTierTarget2675');const t=tierTarget2675(tierDrag2675.x,tierDrag2675.y);if(t)t.node.classList.add(t.node.classList.contains('wvTierCard2675')?(t.after?'wvTierAfter2675':'wvTierBefore2675'):'wvTierTarget2675');}
  function tierTick2675(){if(!tierDrag2675?.active||!screen)return;const body=screen.querySelector('.cuBodyV1610'),r=body.getBoundingClientRect();const y=tierDrag2675.y;if(y>r.bottom-50&&y<r.bottom+40){body.scrollTop+=12;tierMark2675();}else if(y<r.top+50&&y>r.top-40){body.scrollTop-=12;tierMark2675();}tierRAF2675=requestAnimationFrame(window.__wvTimer3617(tierTick2675,"requestAnimationFrame tierTick2675",182251));}
@@ -187055,7 +187424,7 @@ cards.append(item);}r.append(label,cards);host.append(r);}
  }
  function tierToolbar2675(bar,search,layer){const add=E('button',null,'작품 추가');add.type='button';const reset=E('button',null,'평점 재배치');reset.type='button';const range=E('input');range.type='range';range.min='64';range.max='150';range.value='90';range.title='표지 크기';range.setAttribute('aria-label','표지 크기');try{range.value=localStorage.getItem('wvTierSize2675')||'90';}catch(_){}layer.style.setProperty('--wv-tier-size',range.value+'px');range.oninput=()=>{layer.style.setProperty('--wv-tier-size',range.value+'px');try{localStorage.setItem('wvTierSize2675',range.value);}catch(_){}};
    reset.onclick=()=>{if(tierBoard2675&&confirm('수동 배치를 초기화하고 현재 스토리 평점으로 다시 배치할까요?'))void tierLoad2675(layer,generation,true).catch(e=>alert(String(e?.message||e)));};
-   add.onclick=()=>{if(!tierBoard2675)return;const old=layer.querySelector('.wvTierAdd2675');if(old){old.remove();return;}const box=E('div','wvTierAdd2675'),q=E('input'),s=E('select'),list=E('div','wvTierAddResults2675');q.type='search';q.placeholder='보유 만화 제목';for(const t of tierNames2675){const o=E('option',null,t);o.value=t;s.append(o);}s.value='B';const update=()=>{list.replaceChildren();const needle=q.value.trim().toLocaleLowerCase();if(!needle)return;for(const row of [...tierOwned2675.values()].filter(w=>w.title.toLocaleLowerCase().includes(needle)&&!tierFind2675(w.id)).slice(0,40)){const b=E('button',null,row.title+' · Story '+row.score);b.onclick=()=>{if(tierFind2675(row.id))return;tierBoard2675[s.value].push({key:row.id,path:row.id,title:row.title});tierSave2675();tierRender2675();update();};list.append(b);}};q.oninput=update;box.append(q,s,list);bar.after(box);q.focus();};layer.style.setProperty('--wv-tier-ratio','2 / 3');layer.style.setProperty('--wv-tier-height-factor','1.5');layer.style.setProperty('--wv-tier-fit','fill');layer.dataset.wvTierFit2679='fill';bar.append(add,reset,range);}
+   add.onclick=()=>{if(!tierBoard2675)return;const old=layer.querySelector('.wvTierAdd2675');if(old){old.remove();return;}const box=E('div','wvTierAdd2675'),q=E('input'),s=E('select'),list=E('div','wvTierAddResults2675');q.type='search';q.placeholder='보유 만화 제목';for(const t of tierNames2675){const o=E('option',null,t);o.value=t;s.append(o);}s.value='B';const update=()=>{list.replaceChildren();const needle=q.value.trim().toLocaleLowerCase();if(!needle)return;for(const row of [...tierOwned2675.values()].filter(w=>window.WVConnected3745.visible('comic',{value:w.id})&&w.title.toLocaleLowerCase().includes(needle)&&!tierFind2675(w.id)).slice(0,40)){const b=E('button',null,row.title+' · Story '+row.score);b.onclick=()=>{if(tierFind2675(row.id))return;tierBoard2675[s.value].push({key:row.id,path:row.id,title:row.title});tierSave2675();tierRender2675();update();};list.append(b);}};q.oninput=update;box.append(q,s,list);bar.after(box);q.focus();};layer.style.setProperty('--wv-tier-ratio','2 / 3');layer.style.setProperty('--wv-tier-height-factor','1.5');layer.style.setProperty('--wv-tier-fit','fill');layer.dataset.wvTierFit2679='fill';bar.append(add,reset,range);}
 
  // v1636: recent list shows chapter number + page position, never the full chapter title.
  // Do not infer a chapter from a position/index; only use an explicit chapter label.
@@ -187337,7 +187706,7 @@ cards.append(item);}r.append(label,cards);host.append(r);}
  async function listRecords(){const db=await database();return new Promise((ok,bad)=>{
    const tx=db.transaction(STORE,'readonly'),r=tx.objectStore(STORE).getAll();r.onsuccess=()=>ok(r.result||[]);r.onerror=()=>bad(r.error);
  });}
- const localRows=()=>{const entriesNow=typeof wtGetEntriesCached==='function'?wtGetEntriesCached():[];
+ const localRows=()=>{const entriesNow=typeof wtGetEntriesCached==='function'?window.WVConnected3745.view('comic',wtGetEntriesCached()):[];
    const indexed=new Map(entriesNow.map(e=>[String(e.value),e]));
    const saved=typeof getWtBookmarksMap==='function'?getWtBookmarksMap():{};
    return Object.entries(saved||{}).filter(([,time])=>!!time).map(([id,time])=>{
@@ -187350,7 +187719,7 @@ cards.append(item);}r.append(label,cards);host.append(r);}
  }catch(e){console.warn('[히토미 즐겨찾기 목록]',e);return[];}};
    const recentRows=async()=>{
     await window.ComicRecentV1090?.ready;
-    const catalog=typeof wtGetEntriesCached==='function'?wtGetEntriesCached():[];
+    const catalog=typeof wtGetEntriesCached==='function'?window.WVConnected3745.view('comic',wtGetEntriesCached()):[];
     const known=new Map(catalog.map(e=>[String(e.value),e]));
     const local=(window.ComicRecentV1090?.latest?.()||[]).map((id,i)=>{
       const e=known.get(String(id));if(!e)return null;
@@ -187775,6 +188144,7 @@ cards.append(item);}r.append(label,cards);host.append(r);}
    if(!isInlineOpen())return false;
    const body=screen.querySelector('.cuBodyV1610');
    suspendedRailV1784={
+     connectedRevision3745:window.WVConnected3745.revision('comic'),
      kind,selected,query,shown,entries:entries.slice(),
      scrollTop:body?.scrollTop||0,scrollLeft:body?.scrollLeft||0
    };
@@ -188425,7 +188795,7 @@ cards.append(item);}r.append(label,cards);host.append(r);}
    }else document.body.append(layer);
    screen=layer;x.focus();
    if(kind==='tier'){try{await tierLoad2675(layer,epoch);if(restoreV1784&&screen===layer)body.scrollTop=restoreV1784.scrollTop||0;}catch(e){if(screen===layer){count.textContent='조회 오류';empty.hidden=false;empty.textContent='티어표 조회 실패: '+String(e?.message||e);}}return;}
-   if(restoreV1784){
+   if(restoreV1784&&(kind==='downloads'||restoreV1784.connectedRevision3745===window.WVConnected3745.revision('comic'))){
      // No IndexedDB, file or network re-read: use the suspended rows. Recreate
      // only the visible cards and lazy batches, then restore the inner scroll.
      entries=restoreV1784.entries||[];
@@ -188561,6 +188931,7 @@ cards.append(item);}r.append(label,cards);host.append(r);}
    return null;
  }
  return {async portable68(){return {db:await database(),store:STORE,sync(){document.dispatchEvent(new Event('comic-unified-downloaded-v1610'));}};},open,close,record,listRecords,scanExisting,railCountV3325,savedHandleV1651,syncGridV3351:()=>{if(!isInlineOpen())return false;recentColumnsV1633();return true;},
+   refreshConnected3745(){if(!isInlineOpen())return false;if(kind!=='downloads')void open(kind,{selected,query});return true;},
    isTierOpen:()=>kind==='tier'&&isInlineOpen(),activeKind:()=>isInlineOpen()?kind:null,isInlineOpen,hasSuspendedRailFilter,suspendForRailFilter,resumeAfterRailFilter,discardRailReturnV1784};
 })();
 
@@ -195256,7 +195627,7 @@ async function collect(){
   await addHistory(c,v);
   const skipped=attachScenes(v),actors=safePeople(await people.load());
   const tournament=await exportCup(v.roots,v),prefs=readPrefs();
-  const payload={created:Date.now(),build:3744,tournament,prefs,actors,skipped,comic:pack(c,true),video:pack(v,false)};
+  const payload={created:Date.now(),build:3746,tournament,prefs,actors,skipped,comic:pack(c,true),video:pack(v,false)};
   payload.extra=storageSnapshot(c);
   payload.shelf=await exportShelf();
   available();
@@ -196195,6 +196566,7 @@ for(const [heading,buttons] of groups){
   // all choices (Function popup, Options and this sidebar).
   if(heading==='화면 · 읽기'){
     const folderChoiceV3431=window.WvPosterFolderDisplayV3431?.create('comic');if(folderChoiceV3431)list.appendChild(folderChoiceV3431);
+    list.appendChild(window.WVConnected3745.create('comic'));
     const decodeSectionV2546=document.getElementById('comicDecodeSectionV2543');
     if(decodeSectionV2546)list.appendChild(decodeSectionV2546);
     // v2370: Direct local-folder/ZIP reader stamp management (per work).
@@ -204433,7 +204805,7 @@ window.ComicNewtokiOwnedChapterV2062=(()=>{'use strict';
    return prev[b.length];
  }
  function rebuild(){
-   const entries=typeof wtGetEntriesCached==='function'?(wtGetEntriesCached(false)||[]):[];
+   const entries=typeof wtGetEntriesCached==='function'?(window.WVConnected3745.view('comic',wtGetEntriesCached(false))||[]):[];
    catalog=new Map();grams=new Map();matches=new Map();
    // The existing manifests are RAM/IndexedDB metadata, never the original ZIP contents.
    const zip=new Map((window.ComicZipInnerChaptersV1202?.current?.()||[]).map(rec=>[rec.value,rec]));
@@ -204464,7 +204836,7 @@ window.ComicNewtokiOwnedChapterV2062=(()=>{'use strict';
    sourceRef=entries;revisions=rev();ready=true;
  }
  async function ensure(){
-   if(ready&&revisions===rev()&&sourceRef===wtGetEntriesCached(false))return true;
+   if(ready&&revisions===rev()&&sourceRef===window.WVConnected3745.view('comic',wtGetEntriesCached(false)))return true;
    if(job)return job;
    job=(async()=>{
      if(typeof _webtoonListLoaded!=='undefined'&&!_webtoonListLoaded&&typeof preloadWebtoonListFromIndexedDb==='function')await preloadWebtoonListFromIndexedDb();
@@ -221121,7 +221493,7 @@ function init(){
        const pressed=id==='ratingToggleWt'?!document.body.classList.contains('hide-ratings'):(source.getAttribute('aria-pressed')==='true'||source.getAttribute('aria-expanded')==='true'||source.getAttribute('aria-selected')==='true'||['active','on','selected','is-active','is-on'].some(c=>source.classList.contains(c)));
        const news=id==='viewerLatestVersionBtnWt'?messages:[];
        return {b,id,hidden,disabled,pressed,news:news.length>0,title:news.length?news.join(' / ')+' · 클릭하여 업데이트 확인':source.title||label,status:source.dataset.permissionState||source.dataset.imageFolderState||'',text:(id==='httpsBypassControlV1943'||id==='videoImageFolderConnectV953'||id==='viewerLatestVersionBtnWt'&&disabled)?source.textContent.trim():label};});
-     return {items,versionText:(build?.textContent||'버전 4.1(빌드'+(window.viewerCurrentHtmlBuildV789||3744)+')').replace(/\s*모드\s*:\s*$/,'').trim(),versionTitle:build?.title||''};
+     return {items,versionText:(build?.textContent||'버전 4.1(빌드'+(window.viewerCurrentHtmlBuildV789||3746)+')').replace(/\s*모드\s*:\s*$/,'').trim(),versionTitle:build?.title||''};
    });
    gearPhaseV3396('writeMenu',()=>{putPropV3396(version,'textContent',snapshot.versionText);putPropV3396(version,'title',snapshot.versionTitle);syncChoices();
      for(const v of snapshot.items){const {b}=v;putPropV3396(b,'hidden',v.hidden);if(v.hidden)continue;putPropV3396(b,'disabled',v.disabled);putPropV3396(b,'title',v.title);toggleV3396(b,'active',v.pressed);if(v.id==='ratingToggleWt')putAttrV3396(b,'aria-pressed',String(v.pressed));toggleV3396(b,'wvCommonNewV3279',v.news);putAttrV3396(b,'data-status',v.status);putPropV3396(b,'textContent',v.text);}
@@ -224808,7 +225180,7 @@ function coverSummary3634(r){
    blankToQueueStart:summarize(visibleWait),blankToLoad:summarize(afterVisible),srcToLoad:summarize(src),loadToPaintOpportunity:summarize(paint),
    longFrameRenderTail:summarize(render),longFrameStyleLayoutTail:summarize(tail)};
 }
-function report(){const r=trace||lastTrace;return r?{build:Number(window.viewerCurrentHtmlBuildV789)||3744,listModeAtStart:r.listModeAtStart,environment:r.env3634,worker:workerReport3638(r),scrollLayout:scrollLayout3639(r),coverTiming:coverSummary3634(r),durationMs:Math.round((r.end||now())-r.start),counts:r.counts,dropped:r.dropped,performance:phaseReportV3394(r),events:r.events,prepared:r.prepared3637??ready3637(),cache:{entries:cache.size,bytes,pending:pending.size,decoded:decoded.size,decodedBytes,decoding:decoding.size}}:null;}
+function report(){const r=trace||lastTrace;return r?{build:Number(window.viewerCurrentHtmlBuildV789)||3746,listModeAtStart:r.listModeAtStart,environment:r.env3634,worker:workerReport3638(r),scrollLayout:scrollLayout3639(r),coverTiming:coverSummary3634(r),durationMs:Math.round((r.end||now())-r.start),counts:r.counts,dropped:r.dropped,performance:phaseReportV3394(r),events:r.events,prepared:r.prepared3637??ready3637(),cache:{entries:cache.size,bytes,pending:pending.size,decoded:decoded.size,decodedBytes,decoding:decoding.size}}:null;}
 function wire(){const $=id=>document.getElementById('comicCoverDiag'+id+'V3392');if(!$('Start'))return;const enabled=()=>window.WebViewerLegacyDevSitesV2030?.enabled?.()===true;
  const flags3634=Array.from(document.querySelectorAll('#coverCompare3634 input'));
  const show=()=>{const out=$('Output');out.value=JSON.stringify(report(),null,2);out.style.display='block';return out;};
@@ -226109,7 +226481,7 @@ function classify(n,m,matched,exact,errors){
 }
 const supported=v=>/^zipcomic:@[^/]+\/.+\.(zip|cbz)$/i.test(v)||/^fsdir:@[^/]+\//i.test(v);
 function candidateGroups(){
- const result=ComicDuplicatesV3449.get(),raw=new Map(wtGetEntriesCached(false).map(e=>[String(e.value),e])),done=new Set(),groups=[];
+ const result=ComicDuplicatesV3449.get(),raw=new Map(window.WVConnected3745.view('comic',wtGetEntriesCached(false)).map(e=>[String(e.value),e])),done=new Set(),groups=[];
  for(const [id,ids] of result.membersById){if(done.has(id))continue;ids.forEach(x=>done.add(x));const rows=new Map();
   for(const v of ids){const group=window.ComicZipChaptersV1177?.groupForValue?.(v);
    for(const k of group?.members?.length>1?group.members.map(m=>m.value):[v]){const e=raw.get(k);if(e&&supported(k))rows.set(k,{value:k,display:String(e.display||k)});}
@@ -228068,7 +228440,7 @@ visibility3618?.disconnect();closeProbes3618();   if(first==null)step('종료');
   const section=(key,title)=>sections[key].length?[title,...sections[key],...(skipped[key]?['생략 '+skipped[key]+'건']:[])]:[];
   const repeated=[...reads].filter(([,n])=>n>1).map(([p,n])=>(p>0?p+'p':'미확인')+' '+n+'회');
   const elapsed3617=x=>x==null?'미수집':ms(x-origin);
-  const lines=['[만화 뷰어 실행 진단 3744] #'+id+' · '+kind+(count?' · '+count+'장':'')+' · '+mode,
+  const lines=['[만화 뷰어 실행 진단 3746] #'+id+' · '+kind+(count?' · '+count+'장':'')+' · '+mode,
    from+' → '+(first!=null?'첫 화면 추정 '+ms(first-origin):'중단 '+ms(end-origin))+' · '+reason,
 ...(localUI3615&&first!=null&&!choices3615.some(Boolean)&&from==='클릭'?['전체 해제 100ms 목표 (다음 갱신 기준) · '+(first-origin<=100?'달성':ms(first-origin-100)+' 초과')]:[]),    ...uiReport3615(),
    '표시 시점 · 이미지 로드 '+elapsed3617(loaded3617)+' · 브라우저 렌더 '+elapsed3617(rendered3617)+' · 첫 가시 확인 '+elapsed3617(eligible)+' · 다음 갱신 '+elapsed3617(first),
